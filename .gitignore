@@ -1,0 +1,9 @@
+out/
+*.apk
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+.env

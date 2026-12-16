@@ -1,0 +1,1 @@
+Layout example only. Do not copy to USB. package.py produces the actual nested NEMESIS archive after local signing.

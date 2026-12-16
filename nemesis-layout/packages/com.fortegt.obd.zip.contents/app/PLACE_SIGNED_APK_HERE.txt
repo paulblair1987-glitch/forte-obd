@@ -1,0 +1,1 @@
+Not installable. Build/sign locally, then use package.py on signed APK. Expected name inside nested ZIP: Forte-OBD.apk.

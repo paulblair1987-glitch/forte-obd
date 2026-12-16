@@ -1,0 +1,8 @@
+[nemesis]
+version=1.1
+type=list
+
+[package.0]
+path=packages/com.fortegt.obd.zip
+name=Forte OBD
+short-desc=Neon Drive GT dashboard and read-only performance logging

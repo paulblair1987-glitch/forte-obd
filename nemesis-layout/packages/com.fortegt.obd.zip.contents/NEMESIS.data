@@ -1,0 +1,15 @@
+[nemesis]
+version=1.1
+id=com.fortegt.obd
+name=Forte OBD
+type=application
+package-version=0.4.4
+short-desc=Neon Drive GT dashboard and read-only performance logging
+os=any
+models=any
+
+[app.0]
+kind=apk
+path=app/Forte-OBD.apk
+package=com.fortegt.obd
+component=com.fortegt.obd/.DashboardActivity

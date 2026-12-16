@@ -1,0 +1,57 @@
+Forte OBD 0.4.1, versionCode 6 | Desktop validation | 2026-12-14
+Baseline: Forte-OBD-0.4.0-A30M-Astra-handoff.zip, source/ only.
+
+The original Obd.java allowlist, Mode 01 decoder and PollPlan.java are unchanged.
+Java 8 syntax parse passed for all 13 production Java sources. Syntax checking
+does not validate Android SDK signatures. No Android SDK, PowerShell or release
+signing key was available here. No APK or USB installer was generated.
+
+Test command: bash test.sh /tmp/forte-previews
+OpenJDK 21 compiler module used with -source 8 -target 8. This environment lacks
+the standalone javac executable and ct.sym for --release 8. A temporary launcher
+substituted those two switches for --release 8 during desktop testing only.
+The portable scripts still use --release 8 for a full local JDK.
+Mock Android types are exclusive to desktop/. No radio, phone, LX, A30M or car
+was connected. EOF in the successful mock sessions is intentional. The speed
+zero and pressures are synthetic. The 12 preview images are 1920 x 720 desktop
+renders. Setup, the real Bluetooth stack, Android picker and hardware remain to
+be verified. Run the real SDK build and follow HARDWARE-TEST.md before use.
+
+warning: [options] bootstrap class path not set in conjunction with -source 8
+warning: [options] source value 8 is obsolete and will be removed in a future release
+warning: [options] target value 8 is obsolete and will be removed in a future release
+warning: [options] To suppress warnings about obsolete options, use -Xlint:-options.
+4 warnings
+OBD tests passed
+Simulated 45 ms service time, 60 s, all PIDs supported (NOT vehicle measurements):
+0C  RPM                  1.00 | Fresh | 135 ms | 4.21 Hz (253)
+0D  Speed mph            1.00 | Fresh | 45 ms | 4.21 Hz (253)
+0B  MAP psi abs          1.00 | Fresh | 225 ms | 4.21 Hz (252)
+33  BARO psi abs         1.00 | Fresh | 4055 ms | 0.20 Hz (12)
+05  Coolant F            1.00 | Fresh | 1465 ms | 0.33 Hz (20)
+0F  Intake F             1.00 | Fresh | 1215 ms | 0.32 Hz (20)
+11  Throttle %           1.00 | Fresh | 630 ms | 1.17 Hz (70)
+0E  Timing deg           1.00 | Fresh | 405 ms | 1.16 Hz (70)
+62  Actual torque %      1.00 | Fresh | 180 ms | 1.16 Hz (70)
+63  Reference torque Nm  1.00 | Fresh | 14315 ms | 0.07 Hz (4)
+A4  A4 gear ratio        1.00 | Fresh | 855 ms | 1.16 Hz (69)
+NextVersionTest passed: 46 assertions
+PerformanceLogTest: 20 assertions passed
+warning: [options] bootstrap class path not set in conjunction with -source 8
+warning: [options] source value 8 is obsolete and will be removed in a future release
+warning: [options] target value 8 is obsolete and will be removed in a future release
+warning: [options] To suppress warnings about obsolete options, use -Xlint:-options.
+4 warnings
+PASS bond rejection, unrelated and missing states, immediate export, device redaction
+PASS immediate refusal, permissions, timeout, cancel, in-progress and existing bonds
+PASS inspect only, device filtering, UUID merging, null results, late callbacks and type labels
+PASS socket refused [OPENING SERIAL | Bluetooth SPP] => Bluetooth serial failed. Check pairing / adapter
+PASS ELM rejection [OPENING SERIAL | Bluetooth SPP, ADAPTER SETUP | ELM327] => Adapter rejected ATE0
+PASS missing prompt at EOF [OPENING SERIAL | Bluetooth SPP, ADAPTER SETUP | ELM327] => Adapter link ended during ATE0
+PASS silent adapter [OPENING SERIAL | Bluetooth SPP, ADAPTER SETUP | ELM327] => Adapter timeout: ATE0 (2500 ms)
+PASS no ECU [OPENING SERIAL | Bluetooth SPP, ADAPTER SETUP | ELM327, WAITING FOR ECU | ignition on] => No OBD-II response. Turn ignition on and retry
+PASS RPM only then EOF [OPENING SERIAL | Bluetooth SPP, ADAPTER SETUP | ELM327, WAITING FOR ECU | ignition on, PID SCAN | Mode 01, WAITING FOR LIVE DATA | PID scan complete, LIVE | OBDLink LX] => Adapter link ended during 010C
+PASS four channels then EOF [OPENING SERIAL | Bluetooth SPP, ADAPTER SETUP | ELM327, WAITING FOR ECU | ignition on, PID SCAN | Mode 01, WAITING FOR LIVE DATA | PID scan complete, LIVE | OBDLink LX] => Adapter link ended during 010C
+Validated synthetic values: 800 rpm, 0 mph, MAP 35 kPa, BARO 100 kPa.
+All seven session scenarios passed. No hardware was used.
+PerformanceLogTest: 21 assertions passed
