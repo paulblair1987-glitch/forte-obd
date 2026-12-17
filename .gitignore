@@ -7,3 +7,8 @@ out/
 *.pem
 *.key
 .env
+
+__pycache__/
+*.pyc
+*.apk.idsig
+*.dpapi

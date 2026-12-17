@@ -18,13 +18,15 @@ final class BluetoothAttempt {
     static final String REASON = "android.bluetooth.device.extra.REASON";
     static final String PAIRING_VARIANT = "android.bluetooth.device.extra.PAIRING_VARIANT";
     static final int PAIR_MS = 30000, INSPECT_MS = 12000;
-    enum Phase { NEW, PAIR, INSPECT, READY, SERIAL, DONE }
+    enum Phase { NEW, PAIR, INSPECT, READY, SERIAL, WATCH, DONE }
     enum Method {
         EXPLICIT("A · Explicit pairing"), SOCKET("B · Secure RFCOMM"),
         BONDED("C · Already paired"), INSPECT("D · Inspect services"), SAVED("E · Last selected, no scan"),
-        PARKED("F · Kia Device Connections test (parked)");
+        PARKED("F · Kia Device Connections test (parked)"),
+        WATCH("G · Link watch (passive, parked)"),
+        RELAY("Phone relay · Select your paired phone");
 
-        boolean pairedOnly() { return this == BONDED || this == PARKED; }
+        boolean pairedOnly() { return this == RELAY || this == BONDED || this == PARKED || this == WATCH; }
 
         final String label;
         Method(String label) { this.label = label; }
@@ -41,6 +43,11 @@ final class BluetoothAttempt {
     private long pairingStarted = -1;
     private String lastReason = "No pairing result yet";
     private Method method;
+    // 0.4.5: passive record of what Android reports for this adapter. Observation only.
+    private final LinkWatch watch = new LinkWatch();
+    private long watchArmed = -1, watchFrom = -1, watchUntil = -1, failAt = -1;
+    private boolean failLocal, failOpening;
+    private String condition = "", loss = "";
 
     BluetoothAttempt(BluetoothDevice d, CsvLog log) {
         device = d;
@@ -65,8 +72,12 @@ final class BluetoothAttempt {
 
     synchronized void socketOpening() {
         if (method == Method.SOCKET) pairingStarted = SystemClock.elapsedRealtime();
-        row("secure_rfcomm", SPP.toString());
+        row("secure_rfcomm", serviceId().toString());
     }
+
+    synchronized boolean relay() { return method == Method.RELAY; }
+    volatile boolean stream;
+    synchronized UUID serviceId() { return relay() ? (stream ? DriveStream.ID : RelayProtocol.ID) : SPP; }
 
     static String aospReason(int reason) {
         switch (reason) {
@@ -121,6 +132,7 @@ final class BluetoothAttempt {
         row("parked_test", "30 s observation then one read-only attempt for up to 60 s");
     }
     synchronized boolean parkedActive() { return parked && phase != Phase.DONE; }
+    synchronized boolean wasParked() { return parked; }
     synchronized boolean inStartWindow(long now) {
         return parked && phase == Phase.NEW && now - started >= WAIT_MS && now - started < WAIT_MS + 8000;
     }
@@ -136,10 +148,14 @@ final class BluetoothAttempt {
             finish("Cancelled | Invalid parked test selection");
             return;
         }
+        if (requested == Method.WATCH) {
+            finish("Cancelled | Link watch has its own start");
+            return;
+        }
         method = requested;
         boolean inspect = method == Method.INSPECT;
         row("operation", method.label);
-        label = family(device);
+        label = relay() ? "Phone relay" : family(device);
         row("family", label);
         try { type = typeName(device.getType()); } catch (RuntimeException ignored) { }
         row("type", type);
@@ -242,6 +258,125 @@ final class BluetoothAttempt {
         else if (phase == Phase.INSPECT) finish("SDP TIMEOUT | Services inconclusive");
     }
 
+    static final long WATCH_MS = 90000, WATCH_LEAD_MS = 5000, WATCH_SCREEN_LEAD_MS = 30000;
+
+    /** Feeds the passive link record for the selected adapter. Never changes the phase. */
+    synchronized void link(LinkWatch.Kind kind) { link(kind, SystemClock.elapsedRealtime()); }
+    synchronized void link(LinkWatch.Kind kind, long now) {
+        if (phase != Phase.DONE) watch.add(kind, now);
+    }
+
+    /** Notes which screen is in front while a parked test is armed. Only changes are logged. */
+    synchronized void screen(String component) { screen(component, SystemClock.elapsedRealtime()); }
+    synchronized void screen(String component, long now) {
+        if (phase != Phase.DONE && watch.mark(component, now)) row("foreground", component);
+    }
+
+    /** Kia link cycles seen for this adapter before the given time with no app socket open. */
+    synchronized int externalCycles(long before) { return watch.externalCycles(before); }
+
+    /**
+     * Test G. Watches an existing bond and does nothing else: no socket, no pairing and no
+     * service request. The lead-in is logged but not scored, so screen changes can settle.
+     */
+    synchronized void beginWatch(String state, long leadMs) { beginWatch(state, leadMs, SystemClock.elapsedRealtime()); }
+    synchronized void beginWatch(String state, long leadMs, long now) {
+        if (phase != Phase.NEW || parked) throw new IllegalStateException("Test already started");
+        method = Method.WATCH;
+        row("operation", method.label);
+        label = family(device);
+        row("family", label);
+        try { type = typeName(device.getType()); } catch (RuntimeException ignored) { }
+        row("type", type);
+        int bondState;
+        try { bondState = device.getBondState(); }
+        catch (RuntimeException e) { finish("BOND STATE | " + e.getClass().getSimpleName()); return; }
+        bond = bondName(bondState);
+        row("initial_bond", bond);
+        cached();
+        if (bondState != BluetoothDevice.BOND_BONDED) {
+            finish("PAIR FIRST | This test requires an existing bond");
+            return;
+        }
+        lastReason = "Existing bond observed only";
+        condition = state;
+        watchArmed = now;
+        watchFrom = now + leadMs;
+        watchUntil = watchFrom + WATCH_MS;
+        phase = Phase.WATCH;
+        row("watch_condition", state);
+        row("watch_plan", "Passive. No socket, pairing or service request. Lead-in "
+                + leadMs / 1000 + " s, then " + WATCH_MS / 1000 + " s scored");
+    }
+
+    synchronized boolean watching() { return phase == Phase.WATCH; }
+    synchronized long watchRemaining(long now) { return phase == Phase.WATCH ? Math.max(0, watchUntil - now) : 0; }
+
+    synchronized String watchStatus(long now) {
+        if (phase != Phase.WATCH) return result;
+        if (now < watchFrom)
+            return "LINK WATCH | Get the screen ready | Scoring starts in " + ((watchFrom - now + 999) / 1000) + " s";
+        LinkWatch.Summary s = watch.window(watchFrom, now);
+        return "LINK WATCH | " + ((watchUntil - now + 999) / 1000) + " s left | "
+                + (s.quiet() ? "quiet so far" : s.cycles() == 0 ? "Activity detected" : s.cycles() + " Kia link cycles so far");
+    }
+
+    synchronized void finishWatch() { finishWatch(SystemClock.elapsedRealtime()); }
+    synchronized void finishWatch(long now) {
+        if (phase != Phase.WATCH) return;
+        if (now < watchFrom) {
+            row("watch_scored_ms", "0");
+            row("watch_verdict", "NOT SCORED");
+            finish("LINK WATCH | Stopped before scoring began");
+            return;
+        }
+        long end = Math.min(now, watchUntil);
+        LinkWatch.Summary lead = watch.window(watchArmed, watchFrom - 1);
+        LinkWatch.Summary s = watch.window(watchFrom, end);
+        row("watch_scored_ms", Long.toString(end - watchFrom));
+        row("watch_profile_other", Integer.toString(s.profileOther));
+        row("watch_link_downs", Integer.toString(s.linkDowns));
+        row("watch_uuid_count", Integer.toString(s.uuids));
+        row("watch_leadin", lead.text());
+        row("watch_link_ups", Integer.toString(s.linkUps));
+        row("watch_profile_attempts", "audio=" + s.audio + " hands_free=" + s.handsFree + " connected=" + s.connected);
+        row("watch_gaps_ms", s.gaps.toString());
+        row("watch_teardown_ms", s.tails.toString());
+        for (String screen : s.screens) row("watch_by_screen", screen);
+        if (end < watchUntil) {
+            row("watch_verdict", "NOT SCORED");
+            finish("LINK WATCH | NOT SCORED | Stopped early after " + (end - watchFrom) / 1000 + " s");
+            return;
+        }
+        row("watch_verdict", s.verdict());
+        success("Link watch complete");
+        finish("LINK WATCH | " + s.text());
+    }
+
+    /** Remembers when and how a serial open or stream failed. The first report wins. */
+    synchronized void failure(long at, boolean local, boolean opening) {
+        if (phase == Phase.DONE || failAt >= 0) return;
+        failAt = at;
+        failLocal = local;
+        failOpening = opening;
+    }
+
+    /** Call after the post-close observation so a late link-down notice is included. */
+    synchronized String lossClass() {
+        if (failAt >= 0) {
+            if (relay()) loss = failLocal ? "LOCAL" : "PHONE_RELAY_ENDED";
+            else loss = watch.classify(failAt, failLocal, failOpening);
+        }
+        return loss;
+    }
+
+    /** Short plain-language hypothesis for the status line. Empty unless the evidence is specific. */
+    synchronized String lossHint() {
+        if (loss.startsWith("KIA_AUTOCONNECT_TEARDOWN")) return "Timing suggests Kia auto-connect";
+        if (loss.startsWith("KIA_TEARDOWN_DURING_OPEN")) return "Timing suggests Kia auto-connect during open";
+        return "";
+    }
+
     synchronized Phase phase() { return phase; }
     synchronized boolean socketOnly() { return method == Method.SOCKET; }
     synchronized void handoff() {
@@ -270,6 +405,8 @@ final class BluetoothAttempt {
     synchronized String summary() {
         return label + "  |  " + type + "  |  " + bond + "  |  createBond: " + create +
                 "\nBond reason: " + lastReason + "\nLast success: " + last + "  |  " + services +
+                (condition.isEmpty() ? "" : "\nLink watch: " + condition) +
+                (loss.isEmpty() ? "" : "\nLink loss: " + loss) +
                 (log == null ? "\nCSV unavailable for this attempt" :
                 "\nCSV: " + log.file().getName() + " " + log.error());
     }

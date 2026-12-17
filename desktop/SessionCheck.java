@@ -58,13 +58,23 @@ public final class SessionCheck implements SerialSession.Listener {
         assert csv.contains(check.end);
         if (name.equals("missing prompt at EOF")) assert csv.contains("ATE0 read EOFException bytes=3");
         if (name.equals("Forte capture")) assert csv.contains("010C read EOFException bytes=0") && csv.contains("valid_samples\",\"10");
+        // 0.4.5: what arrived before the failure, whose deadline closed the socket, and how the loss relates to the link.
+        boolean banner = name.equals("search banner then drop");
+        if (name.equals("missing prompt at EOF")) assert csv.contains("localStop=false watchdog=false partial=OK\\r\"");
+        if (banner) assert csv.contains("0100 read EOFException bytes=13 ") && csv.contains(" watchdog=false partial=SEARCHING...\\r\"");
+        if (name.equals("silent adapter")) assert csv.contains("watchdog=true partial=\"") && csv.contains("\"link_loss\",\"LOCAL | ");
+        if (refuse) assert csv.contains("\"link_loss\",\"OPEN_FAILED_NO_LINK_EVENT | ");
+        boolean ended = error.startsWith("Adapter link ended");
+        if (ended) assert csv.contains("\"link_loss\",\"STREAM_ENDED_NO_LINK_EVENT | ") && a.lossHint().isEmpty();
+        assert csv.contains("\"link_loss\"") == (refuse || ended || name.equals("silent adapter")) : name;
+        if (csv.contains("\"link_loss\"")) assert csv.indexOf("post_close") < csv.indexOf("\"link_loss\"") && csv.indexOf("\"link_loss\"") < csv.indexOf("final_stage");
         assert csv.indexOf("initial_bond") < csv.indexOf("OPENING SERIAL");
         assert csv.contains("SPP socket open") == !refuse;
-        assert csv.contains("ELM setup complete") == (live || name.equals("no ECU"));
+        assert csv.contains("ELM setup complete") == (live || name.equals("no ECU") || banner);
         assert csv.contains("Primary PID received") == live;
         assert csvLog.file().delete() && dir.delete();
         assert a.summary().contains("Last success: " + (refuse ? "Android bonded" :
-                live ? "Primary PID received" : name.equals("no ECU") ? "ELM setup complete" : "SPP socket open"));
+                live ? "Primary PID received" : name.equals("no ECU") || banner ? "ELM setup complete" : "SPP socket open"));
         String sent = socket.out.toString("US-ASCII");
         assert sent.equals(expected) : "Unexpected output " + sent;
         assert check.end != null && check.end.startsWith(error) : check.end;
@@ -82,6 +92,8 @@ public final class SessionCheck implements SerialSession.Listener {
         run("missing prompt at EOF", false, "OK\r", "ATE0\r", "Adapter link ended during ATE0", false);
         run("silent adapter", false, null, "ATE0\r", "Adapter timeout: ATE0 (2500 ms)", false);
         run("no ECU", false, ok + "NO DATA\r>", at + "0100\r", "No OBD-II response", false);
+        // The six 0100 failures on the radio each reported 13 bytes. That is the length of this banner.
+        run("search banner then drop", false, ok + "SEARCHING...\r", at + "0100\r", "Adapter link ended during 0100", false);
         // End the finite script on the next RPM read. EOF here is deliberate.
         Telemetry rpm = run("RPM only then EOF", false, ok + "410000100000\r>410C0C80\r>",
                 at + "0100\r010C\r010C\r", "Adapter link ended during 010C", true);
@@ -117,6 +129,32 @@ public final class SessionCheck implements SerialSession.Listener {
         new SerialSession(attempt,new Telemetry(),check).run();
         assert check.end.startsWith("SECURE RFCOMM PASSED") && socket.out.size() == 0 && device.calls == 0;
         System.out.println("PASS secure RFCOMM test opens SPP without explicit bonding or OBD bytes");
-        System.out.println("All nine session scenarios passed. No hardware was used.");
+        assert attempt.lossClass().isEmpty();
+
+        // A read that fails right after a Kia audio attempt on the same adapter is labelled as such.
+        device = new BluetoothDevice();
+        device.bond = BluetoothDevice.BOND_BONDED;
+        socket = device.socket = new BluetoothSocket();
+        socket.in = new ByteArrayInputStream("OK\r>".getBytes(StandardCharsets.US_ASCII));
+        File dir = Files.createTempDirectory("forte-teardown").toFile();
+        CsvLog csvLog = new CsvLog(dir);
+        attempt = new BluetoothAttempt(device,csvLog);
+        attempt.begin(BluetoothAttempt.Method.BONDED);
+        attempt.handoff();
+        attempt.link(LinkWatch.Kind.ACL_UP);
+        attempt.link(LinkWatch.Kind.UUID);
+        attempt.link(LinkWatch.Kind.A2DP_CONNECTING);
+        attempt.link(LinkWatch.Kind.A2DP_DOWN);
+        check = new SessionCheck();
+        new SerialSession(attempt,new Telemetry(),check).run();
+        ByteArrayOutputStream saved = new ByteArrayOutputStream();
+        csvLog.copyTo(saved);
+        String csv = saved.toString("UTF-8");
+        assert check.end.equals("Adapter link ended during ATL0") && socket.out.toString("US-ASCII").equals("ATE0\rATL0\r");
+        assert csv.contains("\"link_loss\",\"KIA_AUTOCONNECT_TEARDOWN | Kia audio attempt ended ") : csv;
+        assert attempt.lossHint().equals("Timing suggests Kia auto-connect");
+        assert csvLog.file().delete() && dir.delete();
+        System.out.println("PASS Kia teardown signature is labelled in the CSV and the status hint");
+        System.out.println("All eleven session scenarios passed. No hardware was used.");
     }
 }

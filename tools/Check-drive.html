@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>GT Performance | Check a drive</title>
+<style>
+*{box-sizing:border-box}body{margin:5vh auto;padding:0 18px;max-width:1050px;background:#0c1222;color:#f6f7ff;font:16px/1.5 system-ui}
+h1,h2,p{margin:0 0 12px}h1{font-size:34px}h2{font-size:20px}small,strong{color:#76ead4;letter-spacing:.06em}
+header{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+label,article{display:block;background:#172239;border-radius:12px;padding:20px;overflow:auto}article{margin:16px 0;break-inside:avoid}
+input{display:block;max-width:100%;margin-top:12px}button,input::file-selector-button{background:#83f1d9;border:none;padding:10px 14px;border-radius:6px;color:#0d1831;cursor:pointer;font-weight:700}
+button{font-size:16px;margin:16px 16px 16px 0}button+button{background:#dde4f9}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:6px;text-align:right;border-bottom:1px solid #35425a;white-space:nowrap}th:first-child,td:first-child{text-align:left}p{color:#c8d1e6}b{color:#ffc674}
+@media print{header,button{display:none}*{background:white!important;color:black!important}body{font-size:10pt;margin:0}article{padding:6px}}
+</style>
+<small>GT PERFORMANCE   •   FIELD TEST</small><h1>Check a drive</h1>
+<p>Extract one phone ZIP. Open its Drive-… folder and select all numbered CSVs together. Add the Kia files from Forte-OBD-Logs if available. Processing stays in this browser.</p>
+<header><label>1 &nbsp; Phone · 0001.csv onward<input id="phone" type="file" multiple accept=".csv"></label>
+<label>2 &nbsp; Radio · Forte-OBD and Forte-Performance<input id="radio" type="file" multiple accept=".csv"></label></header>
+<button id="check">Check files</button><button onclick="print()">Print report</button>
+<div id="result" role="status"></div>
+<script>
+const el=id=>document.getElementById(id),root=el('result');
+function add(parent,tag,s=''){const x=document.createElement(tag);x.textContent=s;parent.append(x);return x}
+function row(t,tag,values){const r=add(t,'tr');for(const v of values)add(r,tag,v)}
+function section(s){let x=add(root,'article');add(x,'h2',s);return x}
+const names={12:'RPM',11:'Manifold pressure',51:'Barometric pressure',13:'Speed',6:'Short trim',7:'Long trim',52:'Measured lambda',68:'Commanded lambda',69:'Relative throttle',35:'Rail pressure',14:'Timing',17:'Absolute throttle',98:'Torque %',99:'Reference Nm',5:'Coolant',15:'Intake',66:'Module voltage',164:'A4 ratio'};
+const sensors={1:'Accelerometer',2:'Magnetic',4:'Gyroscope',6:'Barometer',9:'Gravity',10:'Linear acceleration',11:'Rotation'};
+const quant=(a,p)=>a.length?a.slice().sort((a,b)=>a-b)[Math.ceil(a.length*p)-1]:'—';
+const valid=x=>x!==undefined&&x.trim()!==''&&Number.isFinite(Number(x));
+async function lines(file,handle){
+ const reader=file.stream().pipeThrough(new TextDecoderStream()).getReader();
+ let left='',i=0;
+ for(;;){const {done,value}=await reader.read();if(done)break;
+ let a=(left+value).split(/\r?\n/);left=a.pop();for(const s of a)if(s)handle(s,i++);
+ if(left.length>65536)throw Error('Unexpected CSV format.')}
+ if(left)handle(left,i++);if(i<2)throw Error('Empty export · '+file.name)
+}
+function split(s){let v='',q=false,a=[];for(let i=0;i<s.length;i++){
+ if(s[i]==='"'){if(q&&s[i+1]==='"'){v+='"';i++}else q=!q}
+ else if(s[i]===','&&!q){a.push(v);v=''}else v+=s[i]
+}a.push(v);return a}
+function hit(o,p,t,age){
+ const k=o[p]??={n:0,t,gaps:[],late:0,ages:[],longest:0};
+ if(k.n){let dt=t-k.t;if(dt<0)throw Error('Time moved backwards. Check the file set.');
+ k.gaps.push(dt);if(dt>1000)k.late++;k.longest=Math.max(k.longest,dt)}
+ k.n++;k.t=t;if(valid(age))k.ages.push(+age)
+}
+function rates(x,o){
+ const t=add(x,'table');row(t,'th',['Channel','Samples','Median gap ms','95% gap ms','Worst ms','Gaps >1 s','95% age ms']);
+ for(let p of Object.keys(names).sort((a,b)=>[12,11,13].includes(+b)-[12,11,13].includes(+a))){
+ const k=o[p];if(!k&&![12,11,13,51,6,7,52,68,69].includes(+p))continue;
+ row(t,'td',[names[p],k?.n||'—',quant(k?.gaps||[],.5),quant(k?.gaps||[],.95),k?.longest||'—',k?.late??'—',quant(k?.ages||[],.95)])}
+}
+async function run(){
+ const parts=[...el('phone').files].sort((a,b)=>a.name.localeCompare(b.name));
+ if(!parts.length)throw Error('Choose the numbered raw CSVs inside the extracted drive folder.');
+ let id='',modes=new Set(),closed=false,drops=0,falls=0,joins=0,motion={},o={},bad=0,gps=0;
+ for(let [n,file] of parts.entries()){
+ if(file.name!==String(n+1).padStart(4,'0')+'.csv')throw Error('Expected consecutive files starting at 0001.csv.');
+ await lines(file,(s,i)=>{
+ if(!i){if(!s.startsWith('event,unix_ms,elapsed_realtime_ms,dropped,detail'))throw Error('Wrong phone format.');return}
+ let [event,,ms,drop,...rest]=s.split(','),a=rest.join(',').replaceAll('"','').split(';');
+ if(i===1&&event!=='drive')throw Error('Missing drive header.');
+ if(event==='drive'){if(!/^[0-9a-f-]{36}$/.test(a[0])||(id&&id!==a[0]))throw Error('Mixed or missing drive IDs.');id=a[0]}
+ if(!valid(ms)||!valid(drop)){bad++;return}
+ drops=Math.max(drops,+drop);
+ if(event==='profile')modes.add(a[0]);
+ if(event==='motion')motion[a[0]]=(motion[a[0]]||0)+1;
+ if(event==='aux'&&a[0]==='GPS_MPH')gps++;
+ if(event==='end')closed=true;
+ if(event==='viewer'&&a[0]==='attached')joins++;
+ if(event==='fallback')falls++;
+ if(event==='sample'&&a[2]!=='NA'){
+ if(!valid(a[2])||!valid(a[3]))bad++;else if(names[a[1]])hit(o,a[1],+a[3])}
+ })}
+ const x=section('Phone  /  '+([...modes].join(' → ')||'Legacy or unspecified'));
+ add(x,'p',id+'  ·  '+parts.length+' file(s)  ·  '+(closed?'End recorded':'Partial or no end marker'));
+ add(x,'p','Radio joins '+joins+'   /   Fallback events '+falls+'   /   Dropped '+drops+'   /   Malformed '+bad+'   /   GPS events '+gps);
+ if(!closed||drops||bad||[12,11,13,51].some(p=>!o[p]))add(x,'b','Review completeness before using this drive.');
+ add(x,'p',Object.keys(motion).map(p=>(sensors[p]||p)+' '+motion[p]).join('   ·   ')||'No phone motion events');
+ rates(x,o);
+ for(const file of el('radio').files){
+ let kind='',ids=new Set(),r={},end='',frames=0,lost='',rtt=[],n=0;
+ await lines(file,(s,i)=>{
+ if(!i){kind=s.startsWith('utc,elapsed_ms,event,')?'diag':s.startsWith('kind,utc,elapsed_ms,')?'perf':'';if(!kind)throw Error('Unknown radio file '+file.name);return}
+ const a=split(s);
+ if(kind==='diag'){
+ if(a[2]==='drive')ids.add(a[4]);
+ if(a[2]==='stream'&&valid(a[4]))rtt.push(+a[4]);
+ if(a[2]==='motion')n++;
+ if(a[2]==='sample'&&valid(a[4])&&valid(a[1])){const p=parseInt(a[3],16);if(names[p])hit(r,p,+a[1],(a[6]||'').replace('age_max_ms ',''))}
+ }else{if(a[0]==='sample')frames++;if(a[0]==='end'){end=a[7];lost=a[9]}}
+ });
+ const y=section(file.name);
+ if(kind==='perf'){add(y,'p','Check time manually · performance CSV has no drive ID. Snapshots '+frames+'  /  Dropped '+(lost||'unknown')+'  /  End '+(end||'missing'));continue}
+ let match=ids.size===1&&ids.has(id);
+ add(y,match?'strong':'b',match?'DRIVE ID MATCH':ids.size?'MISMATCH OR MULTIPLE DRIVES':'NO DRIVE ID • UNVERIFIED');
+ add(y,'p','95th percentile round trip '+quant(rtt,.95)+' ms   /   Radio motion events '+n);
+ if(match)rates(y,r)
+ }
+ add(root,'p','All intervals use each device’s own clock. Phone gaps span mode changes. Radio age is an upper bound. Dashes mean no observations. Longer gaps on slow channels can be intentional. Check RPM, speed and MAP pauses against your notes. This report cannot certify vehicle health.')
+}
+el('check').onclick=async function(){this.disabled=true;root.replaceChildren();try{await run()}catch(e){add(root,'b',e.message)}finally{this.disabled=false}}
+</script></html>

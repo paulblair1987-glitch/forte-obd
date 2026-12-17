@@ -10,23 +10,34 @@ final class NeonLayout {
             RED = 0xffe64949, GREEN = 0xff6effb9;
 
     interface Draw {
+        void badge(float x,float y,float width);
         void rect(float x, float y, float w, float h, float radius, int color);
         void line(float x, float y, float xx, float yy, float width, int color);
         void text(String s, float x, float y, float size, int color, boolean bold, int align);
     }
 
-    static void render(Draw d, Telemetry t, long now, String status, boolean demo, int style) {
+    static void render(Draw d, Telemetry t, long now, String status, boolean demo, int style, String localTime) {
+        render(d,t,now,status,demo,style,localTime,
+                quickLabel(demo, false, status.startsWith("LIVE"), false));
+    }
+
+    static String quickLabel(boolean demo,boolean recording,boolean live,boolean busy) {
+        return demo ? "EXIT DEMO" : recording ? "STOP REC" : live ? "RECORD" : busy ? "WAIT" : "RELAY";
+    }
+
+    static void render(Draw d, Telemetry t, long now, String status, boolean demo, int style, String localTime, String quick) {
         switch (DashboardStyle.clamp(style)) {
             case DashboardStyle.TRACK:
-                renderTrack(d, t, now, status, demo);
+                renderTrack(d, t, now, status, demo, localTime);
                 break;
             case DashboardStyle.OBSIDIAN:
-                renderObsidian(d, t, now, status, demo);
+                renderObsidian(d, t, now, status, demo, localTime);
                 break;
             default:
-                renderHorizon(d, t, now, status, demo);
+                renderHorizon(d, t, now, status, demo, localTime);
                 break;
         }
+        DashboardButton.QUICK.draw(d,quick,demo ? AMBER : "STOP REC".equals(quick) ? RED : GREEN);
     }
 
     private static void absolutePressures(Draw d, Telemetry t, long now, float x, float y) {
@@ -44,15 +55,6 @@ final class NeonLayout {
     static void arc(Draw d, float cx, float cy, float rad, double from, double to, float width, int c) { int n = Math.max(1, (int) Math.ceil(Math.abs(to - from) / 3)); for (int i = 0; i < n; i++) { double a = Math.toRadians(from + (to - from) * i / n), b = Math.toRadians(from + (to - from) * (i + 1) / n); d.line(cx + (float) Math.cos(a) * rad, cy + (float) Math.sin(a) * rad, cx + (float) Math.cos(b) * rad, cy + (float) Math.sin(b) * rad, width, c); } }
     static void tick(Draw d, float cx, float cy, float r1, float r2, double a, float width, int color) { double rad = Math.toRadians(a); float c = (float) Math.cos(rad), s = (float) Math.sin(rad); d.line(cx + c * r1, cy + s * r1, cx + c * r2, cy + s * r2, width, color); }
 
-    static void sun(Draw d, float x, float y, float r) {
-        for (int i = -10; i <= 10; i++) {
-            float yy = i * r / 11;
-            float hw = (float) Math.sqrt(r * r - yy * yy);
-            if (i > 1 && i % 2 == 0) continue;
-            d.rect(x - hw, y + yy, 2 * hw, r / 11 + 0.5f, 0, blend(0xffffad72, MAGENTA, (i + 10) / 20f));
-        }
-    }
-
     static void gridBackground(Draw d, int top, int glow, int lineA, int lineB) {
         for (int i = 0; i < 36; i++) {
             float f = i / 35f;
@@ -66,6 +68,24 @@ final class NeonLayout {
         for (int y : new int[]{553, 570, 597, 635, 687}) d.line(0, y, 1920, y, 1, lineA);
     }
 
+    enum DashboardButton {
+        LOGGER(1280, 144), QUICK(1432, 144), SETUP(1584, 138), HOME(1730, 150);
+
+        final int x, width;
+        DashboardButton(int x, int width) { this.x = x; this.width = width; }
+
+        boolean contains(float tapX, float tapY) {
+            return tapY >= 20 && tapY <= 91 && tapX >= x && tapX < x + width;
+        }
+
+        static DashboardButton at(float x, float y) {
+            for (DashboardButton button : values()) if (button.contains(x, y)) return button;
+            return null;
+        }
+
+        void draw(Draw d, String label, int color) { topButton(d, x, width, label, color); }
+    }
+
     static void topButton(Draw d, float x, float w, String s, int color) {
         d.rect(x, 27, w, 53, 0, PANEL);
         path(d, color, 2, x, 80, x, 40, x + 13, 27, x + w, 27);
@@ -74,12 +94,12 @@ final class NeonLayout {
     }
 
     static String stateText(String status, boolean demo) {
-        String st = demo ? "DEMO  /  SIMULATED TELEMETRY" : status;
-        return st.length() > 54 ? st.substring(0, 51) + "..." : st;
+        String st = demo ? "DEMO  /  SIMULATED TELEMETRY" : status.startsWith("LIVE")?"CONNECTED"+status.substring(4):status;
+        return st.length() > 35 ? st.substring(0, 32) + "..." : st;
     }
 
     static int stateColor(String status, boolean demo) {
-        return demo ? AMBER : status.startsWith("LIVE") ? CYAN : MUTED;
+        return demo ? AMBER : status.startsWith("LIVE") ? CYAN : status.startsWith("OFFLINE") ? RED : AMBER;
     }
 
     static int[] segmentMask(char ch) {
@@ -141,19 +161,23 @@ final class NeonLayout {
         }
     }
 
+    private static boolean limitedPower(Telemetry t,long now){
+        return Profiles.fueling(t.profile)&&!t.dctState.isEmpty()&&t.engineHp(now)==null;
+    }
     static void labelValueRail(Draw d, float x, float w, String label, Double value, String unit, int accent) {
         txt(d, label, x + 22, 594, 18, MUTED, true);
         txt(d, fmt(value, "%.0f"), x + 22, 655, 51, WHITE, true);
         right(d, unit, x + w - 18, 653, 22, accent, true);
     }
 
-    static void renderTopChrome(Draw d, String title, String subtitle, String status, boolean demo, int leftAccent, int rightAccent) {
-        txt(d, title, 109, 56, 34, WHITE, true);
-        txt(d, subtitle, 111, 81, 15, MUTED, true);
-        center(d, stateText(status, demo), 970, 57, 23, stateColor(status, demo), true);
-        topButton(d, 1320, 175, "LOGGER", CYAN);
-        topButton(d, 1510, 165, demo ? "EXIT DEMO" : "DEMO", demo ? AMBER : PURPLE);
-        topButton(d, 1690, 190, "SETUP", CYAN);
+    static void renderTopChrome(Draw d, String status, boolean demo, int leftAccent, int rightAccent, String localTime) {
+        d.badge(46,24,316);
+        center(d, localTime, 910, 42, 33, WHITE, true);
+        center(d, stateText(status, demo), 898, 75, 19, stateColor(status, demo), true);
+        DashboardButton.LOGGER.draw(d, "LOGGER", CYAN);
+
+        DashboardButton.SETUP.draw(d, "SETUP", CYAN);
+        DashboardButton.HOME.draw(d, "HOME", CYAN);
         d.line(40, 103, 1880, 103, 2, LINE);
         d.line(40, 103, 439, 103, 3, leftAccent);
         d.line(1481, 103, 1880, 103, 3, rightAccent);
@@ -170,20 +194,22 @@ final class NeonLayout {
     static void renderGearBadge(Draw d, Telemetry t, long now, float cx, float y, int accent, int dim) {
         path(d, accent, 2, cx - 150, y + 32, cx - 122, y, cx + 122, y, cx + 150, y + 32, cx + 122, y + 68, cx - 122, y + 68, cx - 150, y + 32);
         txt(d, "GEAR", cx - 110, y + 26, 17, MUTED, true);
+        Dct.Sample s=t.transmission(now);
+        if(s!=null){
+            center(d,Dct.gear(s.current),cx,y+52,s.current==0?42:54,WHITE,true);
+            right(d,"TCM",cx+108,y+26,17,accent,true);
+            return;
+        }
         Integer gear = t.gear(now);
         String glyph = gear == null ? "-" : gear.toString();
         segText(d, glyph, cx - 14, y + 10, .47f, WHITE, dim);
         right(d, gear == null ? "Unavailable" : t.gearLabel().replace("ECU ratio matched", "ECU ratio"), cx + 120, y + 26, 17, MUTED, false);
     }
 
-    static void renderHorizon(Draw d, Telemetry t, long now, String status, boolean demo) {
+    static void renderHorizon(Draw d, Telemetry t, long now, String status, boolean demo, String localTime) {
         synchronized (t) {
             gridBackground(d, BG, 0xff20122e, 0xff211a35, 0xff352343);
-            sun(d, 62, 53, 28);
-            path(d, BG, 4, 37, 67, 49, 56, 57, 63, 70, 51, 87, 67);
-            txt(d, "GT", 360, 56, 36, MAGENTA, true);
-            renderTopChrome(d, "NEON DRIVE", "H O R I Z O N   /   PERFORMANCE", status, demo, MAGENTA, CYAN);
-            right(d, DashboardStyle.name(DashboardStyle.HORIZON).toUpperCase(Locale.US), 1845, 132, 14, PURPLE, true);
+            renderTopChrome(d, status, demo, MAGENTA, CYAN, localTime);
 
             path(d, LINE, 2, 40, 300, 40, 155, 72, 123, 601, 123, 665, 187, 665, 431, 604, 492);
             path(d, DIM_CYAN, 3, 40, 258, 40, 155, 72, 123, 235, 123); path(d, CYAN, 3, 40, 200, 40, 155, 72, 123, 149, 123);
@@ -202,7 +228,7 @@ final class NeonLayout {
             renderSpeedBlock(d, t, now, 960, 212, CYAN, 0xff21263f);
             renderGearBadge(d, t, now, 960, 441, PURPLE, 0xff1c2231);
 
-            txt(d, "02  /  MANIFOLD PRESSURE", 1280, 160, 21, MUTED, true); Double boost = t.boost(now);
+            txt(d, "02  /  ECU MANIFOLD PRESSURE", 1280, 160, 21, MUTED, true); Double boost = t.boost(now);
             String boostTxt = fmt(boost, "%+.1f"); if ("—".equals(boostTxt)) boostTxt = "-"; segText(d, boostTxt, 1561, 255, .82f, WHITE, 0xff252235); center(d, "PSI  /  RELATIVE", 1561, 360, 23, boost == null ? MUTED : boost >= 0 ? MAGENTA : CYAN, true);
             float bx = 1300, bw = 522, zero = bx + bw / 3, segment = bw / 30;
             for (int i = 0; i < 30; i++) { float x = bx + i * segment; float lo = -15 + i * 1.5f, hi = lo + 1.5f; boolean neg = i < 10; boolean lit = boost != null && (neg ? boost < hi : boost > lo); int c = neg ? CYAN : MAGENTA; d.rect(x, 392, segment - 4, 28, 0, neg ? DIM_CYAN : DIM_PINK); if (lit) { float frac = (float) Math.min(1, Math.max(0, neg ? (hi - boost) / 1.5 : (boost - lo) / 1.5)); float w = (segment - 4) * frac; d.rect(neg ? x + segment - 4 - w : x, 392, w, 28, 0, c); } }
@@ -212,20 +238,19 @@ final class NeonLayout {
             absolutePressures(d, t, now, 1561, 531);
             d.rect(40, 558, 1840, 124, 0, 0xff101023); path(d, LINE, 2, 40, 682, 40, 575, 57, 558, 1863, 558, 1880, 575, 1880, 682, 40, 682); d.line(57, 558, 594, 558, 3, CYAN); d.line(1326, 558, 1863, 558, 3, MAGENTA);
             float w = 1840 / 6f; int[] p = {Telemetry.COOL, Telemetry.IAT, Telemetry.THROTTLE, Telemetry.TIMING}; String[] labels = {"COOLANT", "INTAKE AIR", "THROTTLE", "IGN TIMING"}, units = {"°F", "°F", "%", "°"};
-            for (int i = 0; i < 6; i++) { float x = 40 + i * w; if (i > 0) path(d, LINE, 2, x + 7, 571, x - 7, 668); if (i < 4) labelValueRail(d, x, w, labels[i], t.get(p[i], now), units[i], CYAN); else labelValueRail(d, x, w, i == 4 ? "ENGINE HP / ECU EST." : "WHEEL HP / ACCEL EST.", i == 4 ? t.engineHp(now) : t.wheelHp(now), "HP", MAGENTA); }
-            txt(d, demo ? "SIMULATED  •  NOT VEHICLE DATA" : "READ ONLY  /  MODE 01", 40, 706, 16, demo ? AMBER : MUTED, true); center(d, "N E O N   /   G T", 960, 706, 15, PURPLE, true); right(d, "FRESH DATA ONLY  •  DASH = UNAVAILABLE", 1880, 706, 16, MUTED, false);
+            for (int i = 0; i < 6; i++) { float x = 40 + i * w; if (i > 0) path(d, LINE, 2, x + 7, 571, x - 7, 668); if (i < 4) labelValueRail(d, x, w, labels[i], t.get(p[i], now), units[i], CYAN); else labelValueRail(d, x, w, i == 4 ? (limitedPower(t,now)?"ENGINE HP / LIMITED":"ENGINE HP / ECU EST.") : "WHEEL HP / ACCEL EST.", i == 4 ? t.engineHp(now) : t.wheelHp(now), "HP", MAGENTA); }
+            txt(d, demo ? "SIMULATED  •  NOT VEHICLE DATA" : "READ ONLY  /  OBD", 40, 706, 16, demo ? AMBER : MUTED, true); right(d, "FRESH DATA ONLY  •  DASH = UNAVAILABLE", 1880, 706, 16, MUTED, false);
         }
     }
 
-    static void renderTrack(Draw d, Telemetry t, long now, String status, boolean demo) {
+    static void renderTrack(Draw d, Telemetry t, long now, String status, boolean demo, String localTime) {
         synchronized (t) {
             for (int i = 0; i < 36; i++) d.rect(0, i * 20, 1920, 20, 0, blend(0xff060709, 0xff14161d, i / 35f));
             d.line(0, 98, 1920, 98, 2, 0xff2d2f38);
             d.line(0, 615, 1920, 615, 2, 0xff2d2f38);
             d.line(140, 126, 1780, 126, 2, 0xff23252d);
             d.line(140, 595, 1780, 595, 2, 0xff23252d);
-            renderTopChrome(d, "FORTE OBD", "T R A C K   /   PERFORMANCE", status, demo, RED, RED);
-            right(d, DashboardStyle.shortCode(DashboardStyle.TRACK), 1845, 132, 15, RED, true);
+            renderTopChrome(d, status, demo, RED, RED, localTime);
 
             txt(d, "RPM × 1000", 82, 160, 18, MUTED, true); txt(d, "REDLINE ZONE", 1640, 160, 18, MUTED, true);
             float x0 = 100, x1 = 1820, y = 185; Double rpm = t.get(Telemetry.RPM, now);
@@ -248,19 +273,18 @@ final class NeonLayout {
 
             absolutePressures(d, t, now, 1558, 510);
             d.rect(70, 632, 1780, 56, 0, 0xff111317); path(d, 0xff35383f, 2, 70, 688, 70, 648, 86, 632, 1834, 632, 1850, 648, 1850, 688, 70, 688);
-            String[] labels = {"COOL", "IAT", "THR", "IGN", "EHP EST.", "WHP EST."}; Double[] vals = {t.get(Telemetry.COOL, now), t.get(Telemetry.IAT, now), t.get(Telemetry.THROTTLE, now), t.get(Telemetry.TIMING, now), t.engineHp(now), t.wheelHp(now)}; String[] units = {"°F", "°F", "%", "°", "HP", "HP"};
+            String[] labels = {"COOL", "IAT", "THR", "IGN", limitedPower(t,now)?"EHP LIMITED":"EHP EST.", "WHP EST."}; Double[] vals = {t.get(Telemetry.COOL, now), t.get(Telemetry.IAT, now), t.get(Telemetry.THROTTLE, now), t.get(Telemetry.TIMING, now), t.engineHp(now), t.wheelHp(now)}; String[] units = {"°F", "°F", "%", "°", "HP", "HP"};
             for (int i = 0; i < 6; i++) { float xx = 88 + i * 292; txt(d, labels[i], xx, 662, 16, MUTED, true); center(d, fmt(vals[i], "%.0f"), xx + 110, 679, 28, WHITE, true); right(d, units[i], xx + 220, 679, 15, i < 4 ? CYAN : RED, true); }
-            txt(d, demo ? "SIMULATED DATA" : "READ ONLY MODE 01", 76, 711, 15, demo ? AMBER : MUTED, true); center(d, "DASH = UNAVAILABLE | STYLE SELECT IN SETUP", 960, 711, 15, 0xff7a7e86, true); right(d, "TRACK VIEW", 1840, 711, 15, RED, true);
+            txt(d, demo ? "SIMULATED DATA" : "READ ONLY OBD", 76, 711, 15, demo ? AMBER : MUTED, true); right(d, "TRACK VIEW", 1840, 711, 15, RED, true);
         }
     }
 
-    static void renderObsidian(Draw d, Telemetry t, long now, String status, boolean demo) {
+    static void renderObsidian(Draw d, Telemetry t, long now, String status, boolean demo, String localTime) {
         synchronized (t) {
             for (int i = 0; i < 36; i++) d.rect(0, i * 20, 1920, 20, 0, blend(0xff050505, 0xff161616, i / 35f));
             d.rect(52, 124, 1816, 530, 0, 0xff0d0d0f);
             path(d, 0xff2d2d2f, 2, 52, 654, 52, 138, 66, 124, 1854, 124, 1868, 138, 1868, 654, 52, 654);
-            renderTopChrome(d, "FORTE GT", "G T   O B S I D I A N   /   PERFORMANCE", status, demo, RED, RED);
-            right(d, DashboardStyle.shortCode(DashboardStyle.OBSIDIAN), 1845, 132, 15, RED, true);
+            renderTopChrome(d, status, demo, RED, RED, localTime);
 
             float lcx = 360, lcy = 385; txt(d, "ENGINE SPEED", 160, 174, 20, MUTED, true); arc(d, lcx, lcy, 176, 148, 392, 4, 0xff252528);
             Double rpm = t.get(Telemetry.RPM, now);
@@ -270,7 +294,7 @@ final class NeonLayout {
 
             renderSpeedBlock(d, t, now, 960, 200, WHITE, 0xff262628);
             renderGearBadge(d, t, now, 960, 434, RED, 0xff262628);
-            center(d, "ENGINE HP / ECU EST.   " + fmt(t.engineHp(now), "%.0f"), 960, 537, 22, WHITE, true);
+            center(d, (limitedPower(t,now)?"ENGINE HP / LIMITED   ":"ENGINE HP / ECU EST.   ") + fmt(t.engineHp(now), "%.0f"), 960, 537, 22, WHITE, true);
 
             float rcx = 1560, rcy = 385; txt(d, "BOOST / VACUUM", 1338, 174, 20, MUTED, true); arc(d, rcx, rcy, 176, 148, 392, 4, 0xff252528);
             Double boost = t.boost(now);
@@ -282,7 +306,7 @@ final class NeonLayout {
             d.line(140, 555, 1780, 555, 2, 0xff2d2d30);
             String[] labels = {"COOLANT", "INTAKE AIR", "THROTTLE", "IGNITION", "WHEEL HP / ACCEL EST."}; Double[] vals = {t.get(Telemetry.COOL, now), t.get(Telemetry.IAT, now), t.get(Telemetry.THROTTLE, now), t.get(Telemetry.TIMING, now), t.wheelHp(now)}; String[] units = {"°F", "°F", "%", "°", "HP"};
             for (int i = 0; i < 5; i++) { float x = 170 + i * 330; txt(d, labels[i], x, 585, 17, MUTED, true); txt(d, fmt(vals[i], "%.0f"), x, 636, 38, WHITE, true); right(d, units[i], x + 230, 636, 18, i < 4 ? GREEN : RED, true); }
-            txt(d, demo ? "SIMULATED DATA" : "READ ONLY / MODE 01", 74, 711, 15, demo ? AMBER : MUTED, true); center(d, "GT OBSIDIAN", 960, 711, 15, 0xff6d6d72, true); right(d, "STYLE SELECT IN SETUP", 1844, 711, 15, RED, true);
+            txt(d, demo ? "SIMULATED DATA" : "READ ONLY / OBD", 74, 711, 15, demo ? AMBER : MUTED, true); right(d, "DASH = UNAVAILABLE", 1844, 711, 15, RED, true);
         }
     }
 }

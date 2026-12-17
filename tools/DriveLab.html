@@ -1,0 +1,103 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>GT Performance • Drive lab</title>
+<style>
+[hidden]{display:none!important}
+*{box-sizing:border-box}body{margin:28px auto;max-width:1190px;padding:0 22px 40px;background:#0a101d;color:#e9f1ff;font:16px/1.45 system-ui}header,nav,section{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{font-size:14px;color:#6deada;font-weight:700;letter-spacing:2px}h1{font-size:clamp(28px,4vw,44px);margin:16px 0 2px}p{margin:8px 0 18px;color:#bbc6db}label,article{background:#141f33;padding:16px;border-radius:12px}section label{flex:1;min-width:240px}input{display:block;width:100%;margin:9px 0 2px;accent-color:#56ecd7}label,.a{color:#65ecd9}label+label,.b{color:#ff92ae}select,button,input::file-selector-button{background:#24324c;border:1px solid #485874;color:white;padding:9px 15px;border-radius:6px;margin-right:12px;font-size:15px}nav{justify-content:start;margin:22px 0 12px}output{font:600 17px monospace}canvas{height:280px;width:100%;display:block;touch-action:pan-y}table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:9px 6px;border-bottom:1px solid #324052}td:first-child,th:first-child{text-align:left}summary{cursor:pointer;font-weight:bold;padding:12px 0}small{color:#aab7d3}.legend{color:#bfcee5;font-size:14px;padding:12px 0}h2{font-size:20px;margin-bottom:6px}.wide{overflow:auto}@media print{body{color:black;background:white}p,small{color:#234}article{print-color-adjust:exact}section,button{display:none}}
+</style>
+<header>GT PERFORMANCE <span>OFFLINE DRIVE LAB</span></header>
+<h1>Compare recordings</h1>
+<p id="importHelp">Extract the phone ZIP. Open its Telemetry.csv below. Choose an optional second file to compare. All processing stays in this window.</p>
+<section><label id="pickA">A &nbsp; First drive<input type=file accept=".csv" id=a><div id=sa></div></label><label id="pickB">B &nbsp; Comparison<input type=file accept=".csv" id=b><div id=sb></div></label></section>
+<nav><select id=metric aria-label="Chart channel"></select><select id=axis aria-label="Plot type"><option>Seconds from first RPM</option><option>RPM buckets · mean</option></select><button id=play>Play</button><button id=peak>Go to peak A</button><button onclick="print()">Print</button></nav>
+<article><header><span id=aa class=a>Drive A</span><output>–</output><span id=bb class=b>Drive B</span></header><canvas></canvas><input type=range min=0 max=1 step=0.1 value=0 aria-label="Chart cursor" id=cursor></article>
+<p id=caption></p><h2>Drive statistics</h2><small>Stats use the RPM snapshots. Slow signals can repeat. Raw event files retain independent readings. Compare drives with similar conditions, fuel, gear and calibration.</small>
+<div class=wide><table><thead><tr><th>Channel</th><th class=a>A mean</th><th class=a>A max</th><th class=a>A coverage</th><th class=b>B mean</th><th class=b>B max</th><th class=b>B coverage</th></tr></thead><tbody></tbody></table></div>
+<details open><summary>Interpretation</summary>Blank values mean the reading expired or was unavailable. MAP minus barometric pressure is the ECU estimate. A piggyback module may change it. Lambda and commanded lambda are separate. Measured and commanded AFR use the selected fuel reference. Compare drives on lambda if the fuels differ. HP uses ECU torque and RPM. Confirm calibration and sample rates with your tuner before sharing.</details>
+<script>
+const $=id=>document.getElementById(id),d=[[],[]],fields={ecu_boost_psi:"ECU boost · psi",rpm:"Engine speed · RPM",mph:"Speed · mph",measured_afr:"Measured AFR",commanded_afr:"Commanded AFR",stoich_afr:"Fuel reference",measured_lambda:"Measured lambda",commanded_lambda:"Commanded lambda",stft_pct:"Short trim · %",ltft_pct:"Long trim · %",rail_psi:"Rail pressure · psi",advance_deg:"Ignition advance · °",abs_tps_pct:"Absolute throttle · %",rel_tps_pct:"Relative throttle · %",coolant_f:"Coolant · °F",iat_f:"Intake · °F",module_v:"Voltage · V",engine_hp_est:"Engine hp · estimated",map_psia:"Manifold · psia",baro_psia:"Ambient · psia",pedal_d_pct:"Pedal D · %",load_pct:"Load · %",torque_pct:"Torque · %",pid_34_age_ms:"Lambda age · ms"};
+for(let k in fields)$('metric').add(new Option(fields[k],k));
+const fmt=v=>Number.isFinite(v)?Number(v.toFixed(3)).toString():'—';
+function load(text,i){
+ const lines=text.replace(/^\uFEFF/,'').trimEnd().split(/\r?\n/),keys=lines.shift().split(','),modes=new Set(),values=[];
+ const mode=keys.indexOf('mode');
+ if(mode<0||!keys.includes('phone_elapsed_ms')||!keys.includes('rpm')||!keys.includes('ecu_boost_psi')||
+    keys.some(k=>!/^[a-z][a-z0-9_]*$/i.test(k))||new Set(keys).size!==keys.length)throw Error('Missing or duplicate Telemetry.csv columns');
+ let last=-1,skipped=0;
+ for(const line of lines){
+  const t=line.split(',');if(t.length!==keys.length||!['Legacy','Performance','Daily','N75','Diagnostics','Minimal','Custom','Research','Street','Tuner','Fueling','Essential'].includes(t[mode])){skipped++;continue}
+  const row=Object.create(null);let valid=true;
+  for(let k=0;k<keys.length;k++){
+   if(k===mode)continue;
+   const s=t[k].trim();
+   if(s&&(!/^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(s)||!Number.isFinite(+s))){valid=false;break}
+   row[keys[k]]=s?+s:null
+  }
+  if(!valid||!Number.isSafeInteger(row.phone_elapsed_ms)||row.phone_elapsed_ms<=last||row.rpm==null||row.rpm<0){skipped++;continue}
+  last=row.phone_elapsed_ms;modes.add(t[mode]);values.push(row)
+ }
+ if(!values.length)throw Error('No valid RPM rows');
+ d[i]=values;$('s'+'ab'[i]).textContent=values.length+' RPM samples · '+[...modes].join(', ')+' · '+skipped+' skipped'}
+for(let i=0;i<2;i++)$('ab'[i]).onchange=async e=>{
+ try{let file=e.target.files[0];if(file.size>33554432)throw Error('File exceeds 32 MiB');load(await file.text(),i)}
+ catch(err){d[i]=[];$('s'+'ab'[i]).textContent=(err.message||'Invalid input')+'. Choose Telemetry.csv.'}
+ update()};
+let lines=[],hi=1,lo=0,extent=1,peakAt=0;
+function update(){
+ if(typeof pause==='function'&&playing)pause();
+ let html='';
+ for(let k in fields){html+='<tr><td>'+fields[k]+'</td>';
+ for(let list of d){let n=0,m=-Infinity,sum=0;for(let r of list)if(Number.isFinite(r[k])){m=Math.max(m,r[k]);sum+=r[k];n++}
+ html+='<td>'+fmt(sum/n)+'</td><td>'+fmt(m)+'</td><td>'+(list.length?(100*n/list.length).toFixed(0)+'%':'—')+'</td>'}
+ html+='</tr>'}
+ document.querySelector('tbody').innerHTML=html;
+ const mode=$('axis').selectedIndex,k=$('metric').value;
+ lines=d.map(rows=>{if(!mode)return rows.map(r=>[(r.phone_elapsed_ms-rows[0].phone_elapsed_ms)/1000,r[k]]);
+ let sums=new Map();for(let r of rows)if(Number.isFinite(r[k])){let bucket=250*Math.floor(r.rpm/250)+125,a=sums.get(bucket)||[0,0];a[0]+=r[k];a[1]++;sums.set(bucket,a)}
+ return [...sums].sort((a,b)=>a[0]-b[0]).map(([x,[s,n]])=>[x,s/n])});
+ hi=-Infinity;lo=Infinity;extent=1;peakAt=0;let best=-Infinity;
+ for(let list of lines)for(let [x,y] of list){extent=Math.max(extent,x);if(y===null)continue;hi=Math.max(hi,y);lo=Math.min(lo,y);if(list===lines[0]&&y>best){best=y;peakAt=x}}
+ if(!Number.isFinite(lo)){hi=1;lo=0}else if(hi===lo){hi++;lo--}
+ $('cursor').max=extent;$('cursor').value=peakAt;$('caption').textContent=mode?'250 RPM bins combine all loads and gears. Use for trends only.':'Time aligns at the first RPM sample of each drive. The cursor uses the last snapshot at or before its position, up to 1 second old.';
+ paint()}
+function paint(){
+ let c=document.querySelector('canvas'),w=c.clientWidth,h=c.clientHeight,v=+$('cursor').value,ratio=devicePixelRatio,mode=$('axis').selectedIndex;
+ c.width=w*ratio;c.height=h*ratio;let g=c.getContext('2d');g.scale(ratio,ratio);
+ let X=x=>58+(w-85)*x/extent,Y=y=>h-32-(h-47)*(y-lo)/(hi-lo);
+ g.font='12px system-ui';g.fillStyle='#afc2de';g.textAlign='right';
+ for(let j=0;j<5;j++){let u=lo+(hi-lo)*j/4;g.fillText(fmt(u),53,Y(u)+4);g.fillRect(58,Y(u),w-85,.45);g.fillText((extent*j/4).toFixed(0),X(extent*j/4)+9,h-8)}
+ lines.forEach((list,i)=>{let prev=-1000,near=Infinity,value=null;g.strokeStyle=i?'#ff92ae':'#65ecd9';g.lineWidth=2;g.beginPath();
+ for(let [x,y] of list){if((mode||x<=v)&&Math.abs(x-v)<near){value=y;near=Math.abs(x-v)}
+ if(!Number.isFinite(y)){prev=-1000;continue}if(x-prev>(mode?250:1.5))g.moveTo(X(x),Y(y));else g.lineTo(X(x),Y(y));prev=x}
+ g.stroke();$(i?'bb':'aa').textContent='AB'[i]+'    '+fmt(near<=(mode?125:1)?value:null)});
+ g.fillRect(X(v),8,1,h-35);document.querySelector('output').textContent=fmt(v)+(mode?' RPM':' s')}
+document.querySelector('canvas').onpointermove=e=>{pause();$('cursor').value=(e.offsetX-58)*extent/(e.target.clientWidth-85);paint()};
+$('cursor').oninput=paint;$('metric').onchange=$('axis').onchange=update;$('peak').onclick=()=>{$('cursor').value=peakAt;paint()};onresize=paint;
+let playing=false,frame=0,origin=0,lastPaint=0;
+function pause(){playing=false;cancelAnimationFrame(frame);$('play').textContent='Play'}
+function advance(now){
+ if(!playing)return;
+ if(now-lastPaint>=65){$('cursor').value=Math.min(extent,(now-origin)/1000);paint();lastPaint=now;}
+ if(+$('cursor').value>=extent)pause();else frame=requestAnimationFrame(advance);
+}
+$('play').onclick=()=>{
+ if(playing){pause();return}
+ if($('axis').selectedIndex||!d.some(drive=>drive.length))return;
+ if(+$('cursor').value>=extent)$('cursor').value=0;
+ playing=true;origin=performance.now()-1000*(+$('cursor').value);
+ $('play').textContent='Pause';frame=requestAnimationFrame(advance);
+};
+$('axis').onchange=()=>{pause();$('play').disabled=!!$('axis').selectedIndex;update()};
+$('cursor').oninput=()=>{pause();paint()};
+$('peak').onclick=()=>{pause();$('cursor').value=peakAt;paint()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+const saved=/*GT_SAVED_DRIVES*/ null;
+if(saved){
+ $('importHelp').textContent='Review saved drives by elapsed time. This offline view uses RPM-aligned snapshots from your journals.';
+ $('a').hidden=$('b').hidden=true;
+ document.querySelector('button[onclick="print()"]').hidden=true;
+ for(let i=0;i<saved.length;i++)if(saved[i]){
+   try{load(atob(saved[i]),i)}catch(e){$('s'+'ab'[i]).textContent=e.message;}
+ }
+}
+update();
+if(saved){$('cursor').value=0;paint()}
+</script></html>

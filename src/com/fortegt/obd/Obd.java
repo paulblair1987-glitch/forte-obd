@@ -10,6 +10,9 @@ final class Obd {
     static final String[] NAMES = {"RPM","Speed mph","MAP psi abs","BARO psi abs","Coolant F","Intake F","Throttle %","Timing deg","Actual torque %","Reference torque Nm","A4 gear ratio"};
     interface Adapter { String exchange(String command, int timeoutMs) throws IOException; }
     interface Trace { void reply(String command, String reply); }
+    static String[] setupCommands() {
+        return new String[]{"ATE0","ATL0","ATS0","ATH0","ATSP0"};
+    }
     private final Adapter adapter;
     private final Trace trace;
     private Integer gearStatus;
@@ -19,17 +22,18 @@ final class Obd {
     static Integer decodeGearStatus(byte[] d){return d!=null&&(d[0]&1)!=0 ? (d[1]&0xF0)>>>4 : null;}
     private final byte[][] maps = new byte[8][];
     Obd(Adapter adapter) throws IOException { this(adapter, (c,r)->{}, s->{}); }
+    static final String NO_ECU="No OBD-II response. Turn ignition on and retry";
     interface Stage { void status(String s); }
     Obd(Adapter adapter, Trace trace, Stage stage) throws IOException {
         this.adapter=adapter; this.trace=trace;
         stage.status("ADAPTER SETUP | ELM327");
-        for(String cmd:new String[]{"ATE0","ATL0","ATS0","ATH0","ATSP0"}) {
+        for(String cmd:setupCommands()) {
             String reply=exchange(cmd,2500);
             if(!reply.toUpperCase(Locale.US).contains("OK")) throw new IOException("Adapter rejected "+cmd);
         }
         stage.status("WAITING FOR ECU | ignition on");
         maps[0]=queryMap(0,12000);
-        if(maps[0]==null) throw new IOException("No OBD-II response. Turn ignition on and retry");
+        if(maps[0]==null) throw new IOException(NO_ECU);
         stage.status("PID SCAN | Mode 01");
         for(int i=1;i<maps.length && advertised(maps[i-1],32);i++) {
             maps[i]=queryMap(i*32,3000);
@@ -41,7 +45,7 @@ final class Obd {
         String response=adapter.exchange(command,timeout); trace.reply(command,response); return response;
     }
     static boolean allowed(String command) {
-        if (Arrays.asList("ATE0","ATL0","ATS0","ATH0","ATSP0").contains(command)) return true;
+        if (Arrays.asList(setupCommands()).contains(command)) return true;
         if (!command.matches("01[0-9A-F]{2}")) return false;
         int pid = Integer.parseInt(command.substring(2), 16);
         if (pid % 32 == 0) return true;
@@ -79,13 +83,38 @@ final class Obd {
         }
     }
     static boolean advertised(byte[] bitmap,int p) {return bitmap!=null && p>=1&&p<=32&&bitmap.length==4&&(bitmap[(p-1)/8]&(128>>((p-1)%8)))!=0;}
+    // Only PID 01 has a separately meaningful common status byte. Never OR
+    // readiness flags across controllers or select a responder by line order.
+    static final class Monitor {
+        final Double status;
+        final String readiness;
+        Monitor(Double s,String r){status=s;readiness=r;}
+    }
+    static Monitor monitor(String reply){
+        String first=null;
+        boolean multiple=false;
+        for(String line:reply.toUpperCase(Locale.US).split("[\\r\\n]+")){
+            String h=line.replace("SEARCHING...","").replace(">","").replaceAll("\\s+","");
+            if(h.isEmpty()||h.equals("0101"))continue;
+            if(!h.matches("4101[0-9A-F]{8}"))return new Monitor(null,"INVALID");
+            String payload=h.substring(4);
+            if(first==null)first=payload;
+            else if(!first.regionMatches(0,payload,0,2))return new Monitor(null,"CONFLICT");
+            else if(!first.equals(payload))multiple=true;
+        }
+        if(first==null)return new Monitor(null,"INVALID");
+        return new Monitor((double)Integer.parseInt(first.substring(0,2),16),multiple?"MULTI":first);
+    }
     static byte[] payload(String r,int pid,int len){return parse(r,pid,len,false);}
     // Union support bitmaps; reject conflicting multi-ECU values rather than choose an arbitrary reply.
-    private static byte[] parse(String r,int pid,int len,boolean union) {
+    static byte[] parse(String r,int pid,int len,boolean union) {
         String prefix=String.format(Locale.US,"41%02X",pid); byte[] result=null;
         for(String line:r.toUpperCase(Locale.US).split("[\\r\\n]+")) {
             String h=line.replace("SEARCHING...", "").replace(">", "").replaceAll("\\s+", "");
-            if(!h.startsWith(prefix)||h.length()!=4+2*len||!h.matches("[0-9A-F]+"))continue;
+            if(h.contains("STOPPED")||h.contains("ERROR")||h.contains("NODATA")||
+               h.contains("UNABLETOCONNECT")||h.contains("BUFFERFULL")||h.equals("?"))return null;
+            if(!h.startsWith(prefix))continue;
+            if(h.length()!=4+2*len||!h.matches("[0-9A-F]+"))return null;
             byte[] bytes=new byte[len]; for(int i=0;i<len;i++)bytes[i]=(byte)Integer.parseInt(h.substring(4+2*i,6+2*i),16);
             if(result==null)result=bytes; else if(union) {for(int i=0;i<len;i++)result[i]|=bytes[i];} else if(!Arrays.equals(result,bytes))return null;
         } return result;

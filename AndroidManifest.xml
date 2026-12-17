@@ -1,7 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.fortegt.obd" android:versionCode="9" android:versionName="0.4.4">
+    package="com.fortegt.obd" android:versionCode="29" android:versionName="0.5.13">
     <uses-sdk android:minSdkVersion="19" android:targetSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="19" />
+    <!-- 0.4.5: read which screen is in front during the parked tests F and G. API 19 and 20 only. -->
+    <uses-permission android:name="android.permission.GET_TASKS" android:maxSdkVersion="20" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
@@ -11,9 +13,11 @@
     <queries>
         <package android:name="com.android.settings" />
     </queries>
-    <application android:label="Forte OBD" android:allowBackup="false"
+    <application android:label="GT Performance" android:allowBackup="false"
         android:theme="@android:style/Theme.Holo.NoActionBar"
         android:icon="@drawable/app_icon">
+        <uses-library android:name="com.hkmc.ext.hcan" android:required="false" />
+        <uses-library android:name="automotive" android:required="false" />
         <activity android:name=".DashboardActivity" android:exported="true"
             android:screenOrientation="landscape">
             <intent-filter>

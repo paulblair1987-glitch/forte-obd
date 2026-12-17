@@ -15,31 +15,62 @@ try {
     $env:JAVA_HOME = Split-Path -Parent (Split-Path -Parent (Get-Command java).Source)
     Run 'javac' (@('--release','8','-encoding','UTF-8','-cp',$androidJar,'-d',$classes)+$code)
     Run 'javac' (@('--release','8','-encoding','UTF-8','-cp',$classes,'-d',$tests)+$testCode)
+    Run 'java' @('-ea','-cp',"$classes;$tests",'com.fortegt.obd.AlphaCheck')
     Run 'java' @('-ea','-cp',"$classes;$tests",'com.fortegt.obd.ObdTest')
     Run 'java' @('-ea','-cp',"$classes;$tests",'com.fortegt.obd.NextVersionTest')
     Run 'java' @('-ea','-cp',"$classes;$tests",'com.fortegt.obd.PerformanceLogTest')
     Run 'java' @('-ea','-cp',"$classes;$tests",'com.fortegt.obd.UsbCsvExportTest')
+    Run 'java' @('-ea','-cp',"$classes;$tests",'com.fortegt.obd.LinkWatchTest',(Join-Path $root 'test/fixtures/link-replay.tsv'))
     # Desktop fakes belong exclusively on the test classpath. D8 receives the production tree only.
     $mockCode = @(Get-ChildItem (Join-Path $root 'desktop') -Recurse -Filter '*.java' | Select-Object -ExpandProperty FullName)
-    Run 'javac' (@('--release','8','-encoding','UTF-8','-cp',$classes,'-d',$tests)+$mockCode)
+    $mockCode+=@((Join-Path $root 'phone/ArchivedLogs.java'),(Join-Path $root 'phone/AutoStartPolicy.java'),(Join-Path $root 'phone/DriveLog.java'),(Join-Path $root 'phone/DriveReport.java'),(Join-Path $root 'phone/DriveMetrics.java'),(Join-Path $root 'phone/DriveLab.java'))
+    Run 'javac' (@('--release','8','-encoding','UTF-8','-cp',"$classes;$tests",'-d',$tests)+$mockCode)
+    Run 'java' @('-ea','-cp',"$tests;$classes",'com.fortegt.obd.DriveLogCheck',$build)
+    Run 'java' @('-ea','-cp',"$tests;$classes",'com.fortegt.obd.RelayCheck')
     Run 'java' @('-ea','-cp',"$tests;$classes",'com.fortegt.obd.AttemptCheck')
     Run 'java' @('-ea','-cp',"$tests;$classes",'com.fortegt.obd.SessionCheck')
-    $classFiles=@(Get-ChildItem $classes -Recurse -Filter '*.class' | Select-Object -ExpandProperty FullName)
-    Run (Join-Path $tools 'd8.bat') (@('--min-api','19','--lib',$androidJar,'--output',$dex)+$classFiles)
-    $res=Join-Path $build 'resources.zip'; $unsigned=Join-Path $build 'unsigned.apk'; $aligned=Join-Path $out 'Forte-OBD-0.4.4-unsigned.apk'
+    Run 'java' @('-ea','-cp',"$tests;$classes",'com.fortegt.obd.BetaCheck')
+    Run 'java' @('-ea','-cp',"$tests;$classes",'com.fortegt.obd.BetaJournalCheck',$build)
+    Run 'java' @('-ea','-cp',"$tests;$classes",'com.fortegt.obd.Preview2Check')
+    Run 'java' @('-ea','-cp',"$tests;$classes",'com.fortegt.obd.DctCheck',(Join-Path $root 'test/fixtures/gear-replay.tsv'),(Join-Path $root 'test/fixtures/all-blocks.tsv'))
+    Run 'java' @('-ea',"-Dforte.fixtures=$root/test/fixtures",'-cp',"$tests;$classes",'com.fortegt.obd.RateCheck')
+    foreach ($check in @('Release511Check','Release512Check','FuelTiming')) {
+        Run 'java' @('-ea',"-Dforte.fixtures=$root/test/fixtures",'-cp',"$tests;$classes","com.fortegt.obd.$check")
+    }
+    $appJar = Join-Path $build 'dashboard.jar'
+    Run 'jar' @('cf',$appJar,'-C',$classes,'.')
+    Run (Join-Path $tools 'd8.bat') @('--min-api','19','--lib',$androidJar,'--output',$dex,$appJar)
+    $res=Join-Path $build 'resources.zip'; $unsigned=Join-Path $build 'unsigned.apk'; $aligned=Join-Path $out 'Forte-OBD-0.5.13-unsigned.apk'
     Run (Join-Path $tools 'aapt2.exe') @('compile','--dir',(Join-Path $root 'res'),'-o',$res)
     Run (Join-Path $tools 'aapt2.exe') @('link','-I',$androidJar,'--manifest',(Join-Path $root 'AndroidManifest.xml'),'-o',$unsigned,$res)
     Run 'python' @('-c','from zipfile import ZipFile; import sys; z=ZipFile(sys.argv[1], "a"); z.write(sys.argv[2], "classes.dex"); z.close()', $unsigned,(Join-Path $dex 'classes.dex'))
     Run (Join-Path $tools 'zipalign.exe') @('-f','4',$unsigned,$aligned)
     Write-Host "Unsigned aligned APK: $aligned"
+    $phoneClasses = Join-Path $build 'phoneClasses'
+    $phoneDex = Join-Path $build 'phoneDex'
+    $null = New-Item -ItemType Directory -Path $phoneClasses,$phoneDex
+    $phoneCode = @(Get-ChildItem (Join-Path $root 'phone') -Filter '*.java' | Select-Object -ExpandProperty FullName)
+    $phoneCode += @($code | Where-Object { $_ -match '[\\/](Obd|BluetoothFrame|Telemetry|PollPlan|DriveStream|GtMark|AndroidBadge|Tiles|Profiles|MotionLog|SensorBus|Dct|ScanLoop)\.java$' })
+    Run 'javac' (@('--release','8','-encoding','UTF-8','-cp',$androidJar,'-d',$phoneClasses)+$phoneCode)
+    $phoneJar = Join-Path $build 'relay.jar'
+    Run 'jar' @('cf',$phoneJar,'-C',$phoneClasses,'.')
+    Run (Join-Path $tools 'd8.bat') @('--min-api','31','--lib',$androidJar,'--output',$phoneDex,$phoneJar)
+    $phoneTemp = Join-Path $build 'relay.apk'
+    $phoneAligned = Join-Path $out 'Forte-Relay-0.5.13-unsigned.apk'
+    Run (Join-Path $tools 'aapt2.exe') @('link','-I',$androidJar,'--manifest',(Join-Path $root 'phone/AndroidManifest.xml'),'-o',$phoneTemp,$res)
+    Run 'python' @('-c','from zipfile import ZipFile; import sys; z=ZipFile(sys.argv[1], "a"); z.write(sys.argv[2], "classes.dex"); z.close()', $phoneTemp,(Join-Path $phoneDex 'classes.dex'))
+    Run (Join-Path $tools 'zipalign.exe') @('-f','4',$phoneTemp,$phoneAligned)
     if ($Sign) {
         if (-not $Keystore) { $Keystore = Join-Path $env:LOCALAPPDATA 'ForteObd/development.keystore' }
         if (-not (Test-Path -LiteralPath $Keystore)) { throw 'Original keystore not found. No replacement key will be generated.' }
-        $apk=Join-Path $out 'Forte-OBD-0.4.4.apk'
-        # apksigner prompts for the keystore/key password. Never creates a replacement key.
-        Run (Join-Path $tools 'apksigner.bat') @('sign','--ks',$Keystore,'--ks-key-alias',$Alias,'--min-sdk-version','19','--v1-signing-enabled','true','--v2-signing-enabled','true','--v3-signing-enabled','false','--v4-signing-enabled','false','--out',$apk,$aligned)
+        $apk=Join-Path $out 'Forte-OBD-0.5.13.apk'
+        $passArgs=@(); if ($env:FORTE_BUILD_PASS) { $passArgs=@('--ks-pass','env:FORTE_BUILD_PASS') }
+        Run (Join-Path $tools 'apksigner.bat') (@('sign') + $passArgs + @('--ks',$Keystore,'--ks-key-alias',$Alias,'--min-sdk-version','19','--v1-signing-enabled','true','--v2-signing-enabled','true','--v3-signing-enabled','false','--v4-signing-enabled','false','--out',$apk,$aligned))
         Run (Join-Path $tools 'apksigner.bat') @('verify','--verbose','--min-sdk-version','19','--print-certs',$apk)
         Run 'python' @((Join-Path $root 'package.py'),$apk)
+        $relay = Join-Path $out 'Forte-Relay-0.5.13.apk'
+        Run (Join-Path $tools 'apksigner.bat') (@('sign') + $passArgs + @('--ks',$Keystore,'--ks-key-alias',$Alias,'--min-sdk-version','31','--out',$relay,$phoneAligned))
+        Run (Join-Path $tools 'apksigner.bat') @('verify','--verbose','--print-certs',$relay)
     }
 } finally {
     $env:JAVA_HOME = $oldJavaHome

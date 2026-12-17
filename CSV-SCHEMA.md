@@ -42,3 +42,61 @@ A new log begins on adapter selection, including inspection or pairing failure. 
 - The family field uses the selected name as a hint. No full Bluetooth address or serial number is required in those fields. Review raw replies and OS errors before sharing.
 - A Connect log may also include state, reply, supported and sample events. Replies record complete responses. A timeout can leave no raw reply. Each attempt has a unique filename. Inspect BT produces only diagnostic metadata.
 - Export after disconnection or a terminal failure for a complete file. While connected, a snapshot can omit unflushed rows. Check the CSV line in Setup for storage or queue errors. Export before the next selection.
+
+## Diagnostic CSV additions in 0.4.5
+
+The header and the meaning of every existing field are unchanged. All new rows use event `bluetooth`. None of them contains a device address, a device name, a UUID list beyond what 0.4.3 already wrote, or anything from the vehicle.
+
+Context rows written with every attempt (tests A through G):
+
+| pid_or_command | value |
+|---|---|
+| `kia_pairing_components` | Whether the factory `com.android.btsettings` package is visible and holds a pairing dialog. 0.4.4 looked only in `com.android.settings`. |
+| `adapter_profiles` | Adapter-wide `HEADSET=` and `A2DP=` states from the public API at selection time. 0 disconnected, 1 connecting, 2 connected, 3 disconnecting. Shows whether a phone held a slot. |
+| `bonded_summary` | Count of bonded devices by family. Counts only. |
+| `radio_uptime_s` | Seconds since the radio started, from the monotonic clock. Every capture before 0.4.5 was taken 75 to 655 seconds after start. |
+| `foreground` | Component in front, written once per change while a test is armed or running. Needs `GET_TASKS`. `unavailable (...)` when the radio withholds it. |
+| `selected_HFP` | Previous and current state from the radio's hands-free broadcast for the selected adapter. Present only if the radio delivers that vendor broadcast to apps. Absence proves nothing. |
+| `stock_bt_activity` | F and G only. One row per factory Bluetooth screen found: component, exported, enabled, permission, entry point, offered. At most 40 rows. |
+| `stock_screen_remembered` | F and G only. The factory screen saved by the screen finder, or `none`. |
+| `stock_screen_launch` | Written when the app opens a factory screen at the user's request: component and `started` or the exception name. |
+| `prestart_cycles` | F only. Kia link cycles seen for the adapter during the 30 second wait, before this app opened anything. |
+
+Rows written by test G (link watch):
+
+| pid_or_command | value |
+|---|---|
+| `platform_features` | `BLE=` and `USB host=` from the package manager, plus any `connectivity` features the radio declares. |
+| `kia_bluetooth` | Factory package versions, matching shared library names, and whether the connection manager client class is visible to a regular app. Names only. Nothing is instantiated or called. |
+| `watch_condition` | The radio state the user picked before starting. |
+| `watch_plan` | Lead-in and scored duration. |
+| `watch_leadin` | Summary of the unscored lead-in. |
+| `watch_link_ups` | Link-up notices for the adapter in the scored window. |
+| `watch_profile_attempts` | `audio=`, `hands_free=` and `connected=` counts in the scored window. |
+| `watch_gaps_ms` | Milliseconds between successive link-ups. |
+| `watch_teardown_ms` | Milliseconds from each failed profile attempt to the link-down notice that followed it. |
+| `watch_by_screen` | One row per screen that was in front: seconds, link-ups and profile attempts while it was in front. |
+| `watch_verdict` | `QUIET`, `KIA AUTO-CONNECT ACTIVE`, `LINK ACTIVITY WITHOUT PROFILE BROADCAST`, `PROFILE ACTIVITY WITHOUT START` or `NOT SCORED`. Early stops are always unscored. |
+| `watch_scored_ms` | Observed duration after lead-in. Require 90000 for a complete run. |
+| `watch_profile_other` | Disconnected, disconnecting or unrecognized profile notices. |
+| `watch_link_downs`, `watch_uuid_count` | Link-down and UUID notices observed during scoring. |
+
+Rows written when a serial open or stream fails:
+
+| pid_or_command | value |
+|---|---|
+| `io_error` | As before, now followed by `watchdog=` (this app's own reply deadline closed the socket) and `partial=` (up to 24 printable characters that arrived before the failure, with `\r` and `\n` spelled out). |
+| `link_loss` | Written after the one second post-close observation. The first word is stable for tools; the rest is supporting timing. |
+
+`link_loss` classes:
+
+| First word | Meaning |
+|---|---|
+| `LOCAL` | The app closed the socket: stop, time limit, reply timeout or an oversized reply. |
+| `KIA_AUTOCONNECT_TEARDOWN` | A Kia hands-free or audio attempt on this adapter ended at most 400 ms before the stream was lost. Recorded hardware delays were 87 to 127 ms. |
+| `KIA_TEARDOWN_DURING_OPEN` | The same signature while the socket was still opening. |
+| `PROFILE_ATTEMPT_NEARBY` | A Kia profile broadcast 400 to 5000 ms before the loss. Reported without attributing the loss. |
+| `LINK_DOWN_WITHOUT_PROFILE_ACTIVITY` | Android reported the link down, with no profile broadcast in the prior five seconds. |
+| `STREAM_ENDED_NO_LINK_EVENT`, `OPEN_FAILED_NO_LINK_EVENT` | No profile broadcast and no link-down notice in the observation window of up to one second. |
+
+The KIA labels indicate timing correlations only. A class is a reading of what Android reported to this app. It is not a controller trace. A missing broadcast is inconclusive, and the radio may withhold broadcasts from apps.

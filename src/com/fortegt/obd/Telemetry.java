@@ -13,8 +13,50 @@ final class Telemetry {
     private final Double[] values=new Double[256];
     private final long[] times=new long[256], first=new long[256], last=new long[256];
     private final int[] counts=new int[256];
+    private final long[][] recent=new long[256][];
+    synchronized double recentHz(int p,long now){
+        long[] a=recent[p];if(a==null)return 0;
+        long min=now,max=0;int n=0;
+        for(long at:a)if(at>0&&now>=at&&now-at<=8000){min=Math.min(min,at);max=Math.max(max,at);n++;}
+        return n>1&&max>min?(n-1)*1000.0/(max-min):0;
+    }
     private boolean[] support=new boolean[256];
-    private boolean scanned,offline;
+    private boolean scanned,offline,strict;
+    volatile Dct.Sample dct;
+    private final long[] dctTimes=new long[48];
+    private int dctCount;
+    synchronized void acceptDct(Dct.Sample s){
+        if(s!=null)dctTimes[dctCount++%dctTimes.length]=s.time;
+        dct=s;
+    }
+    synchronized String dctRate(long now){
+        if(transmission(now)==null)return "—";
+        int n=0;long min=now,max=0;
+        for(long at:dctTimes)if(at>0&&at<=now&&now-at<=8000){
+            n++;min=Math.min(min,at);max=Math.max(max,at);
+        }
+        return n>1&&max>min?String.format(Locale.US,"%.1f Hz",(n-1)*1000.0/(max-min)):"…";
+    }
+    volatile String dctState="";
+    Dct.Sample transmission(long now){
+        Dct.Sample s=dct;
+        return s!=null&&now>=s.time&&now-s.time<=Dct.TTL?s:null;
+    }
+    volatile String driveId="";
+    volatile int profile=0,ratio=1470;
+    volatile boolean showAfr=true;
+    volatile int[] layout;
+    final java.util.concurrent.atomic.AtomicInteger requested=new java.util.concurrent.atomic.AtomicInteger(-1);
+    private final Double[] peak=new Double[256];
+    private final Double[] low=new Double[256];
+    private Double topBoost,bottomBoost;
+    synchronized Double minimum(int pid){return pid==0?bottomBoost:low[pid];}
+    synchronized Double peak(int pid){return pid==0?topBoost:peak[pid];}
+    synchronized void resetPeaks(){java.util.Arrays.fill(peak,null);java.util.Arrays.fill(low,null);bottomBoost=topBoost=null;}
+    private String timing="";
+    synchronized void liveMode(){ strict=true; }
+    synchronized void timing(String detail){timing=detail;}
+    synchronized String timing(){return timing;}
     private Integer actualGear; private long actualGearTime;
     synchronized void putGearStatus(Integer g,long now){actualGear=g;actualGearTime=now;}
     private String gearRaw="";
@@ -23,7 +65,14 @@ final class Telemetry {
         putGearStatus(status,now);
         gearRaw=raw;
     }
-    synchronized long gearAge(long now){return actualGear(now)==null?-1:now-actualGearTime;}
+    synchronized long statusAge(long now){return actualGear(now)==null?-1:now-actualGearTime;}
+    synchronized Integer reportedGear(long now){
+        Dct.Sample s=transmission(now);
+        if(s!=null)return s.current;
+        Integer a=actualGear(now);
+        return a!=null&&a>=1&&a<=7?a:null;
+    }
+    synchronized long gearAge(long now){Dct.Sample s=transmission(now);if(s!=null)return now-s.time;return actualGear(now)==null?-1:now-actualGearTime;}
     synchronized String rawGear(long now){return now>=actualGearTime&&now-actualGearTime<=ttl(GEAR)?gearRaw:"";}
     synchronized Integer actualGear(long now){return actualGear!=null&&now>=actualGearTime&&now-actualGearTime<=ttl(GEAR)?actualGear:null;}
     synchronized Telemetry offlineCopy(){Telemetry t=new Telemetry();t.weight=weight;t.scanned=scanned;t.offline=true;t.bitmap=bitmap;t.support=support.clone();System.arraycopy(counts,0,t.counts,0,256);System.arraycopy(times,0,t.times,0,256);System.arraycopy(first,0,t.first,0,256);System.arraycopy(last,0,t.last,0,256);return t;}
@@ -42,23 +91,60 @@ final class Telemetry {
     synchronized boolean scanned(){return scanned;}
     static long interval(int pid){switch(pid){case RPM:case SPEED:case MAP:return 180;case THROTTLE:case TIMING:case TORQUE:case GEAR:return 800;case REF:return 15000;case BARO:return 5000;default:return 3000;}}
     static long ttl(int pid){switch(pid){case RPM:case SPEED:case MAP:return 1500;case THROTTLE:case TIMING:case TORQUE:case GEAR:return 2200;case BARO:return 12000;case REF:return 35000;default:return 9000;}}
+    private final String[] reasons=new String[256];
+    synchronized void reason(int pid,String why){reasons[pid]=why;}
+    synchronized String relayLabel(long now){
+        if(transmission(now)!=null && "TCM live".equals(dctState))return "Phone DCT";
+        if(dctState.startsWith("Engine only"))return "Engine only";
+        if(dctState.startsWith("Check Park"))return "Check Park";
+        if(Dct.READY.equals(dctState))return "TCM ready";
+        if("TCM live".equals(dctState))return "TCM stale";
+        return dctState.isEmpty()?"Phone • Engine":"TCM checking";
+    }
+    synchronized boolean lowMapMotion(long now){
+        Double m=get(MAP,now),s=get(SPEED,now);
+        return m!=null&&s!=null&&s>0&&m<7&&age(MAP,now)<=800&&age(SPEED,now)<=800;
+    }
+    synchronized String fuelState(int p,long now){
+        if(!scanned||!support[p]||offline)return state(p,now);
+        Double v=get(p,now);
+        if(v==null){
+            if(values[p]!=null)return "Expired";
+            if((p==52||p==68)&&"ECU unavailable".equals(reasons[p])&&lowMapMotion(now))
+                return "No reading · low MAP";
+            return reasons[p]!=null?reasons[p]:"Waiting";
+        }
+        return ((p==52||p==68)&&Profiles.excursion(v)?"Review  ":"")+
+            ("Held".equals(reasons[p])?"Held  ":"")+age(p,now)+" ms";
+    }
     synchronized void put(int pid,Double value,long now){
         if(!support[pid])return;
+        reasons[pid]=value==null?"ECU unavailable":null;
         values[pid]=value; if(value==null){if(pid==SPEED)speeds.clear();return;}
-        times[pid]=now; if(counts[pid]++==0)first[pid]=now; last[pid]=now;
+        times[pid]=now;
+        if(recent[pid]==null)recent[pid]=new long[96];recent[pid][counts[pid]%96]=now;
+        if(low[pid]==null||value<low[pid])low[pid]=value;
+        if(peak[pid]==null||value>peak[pid])peak[pid]=value;
+        if(pid==MAP){Double b=boost(now);if(b!=null&&(bottomBoost==null||b<bottomBoost))bottomBoost=b;if(b!=null&&(topBoost==null||b>topBoost))topBoost=b;} if(counts[pid]++==0)first[pid]=now; last[pid]=now;
         if(pid==SPEED){speeds.add(new double[]{now,value});while(!speeds.isEmpty()&&now-speeds.peek()[0]>3500)speeds.remove();}
     }
-    synchronized Double get(int pid,long now){return support[pid]&&values[pid]!=null&&now>=times[pid]&&now-times[pid]<=ttl(pid)?values[pid]:null;}
+    synchronized Double get(int pid,long now){return support[pid]&&values[pid]!=null&&now>=times[pid]&&now-times[pid]<=Profiles.ttl(pid)?values[pid]:null;}
     synchronized long age(int pid,long now){return counts[pid]==0?-1:Math.max(0,now-times[pid]);}
     synchronized int count(int pid){return counts[pid];}
     synchronized double hz(int pid){return counts[pid]>1&&last[pid]>first[pid]?(counts[pid]-1)*1000.0/(last[pid]-first[pid]):0;}
     synchronized String state(int pid,long now){return !scanned?"Not scanned":!support[pid]?"Not advertised":offline?"Disconnected":get(pid,now)!=null?"Fresh":counts[pid]==0?"No valid reply":values[pid]==null?"No data":"Stale";}
     synchronized Double boost(long now){Double m=get(MAP,now),b=get(BARO,now);return m==null||b==null||b<=0?null:m-b;}
-    synchronized Double engineHp(long now){Double r=get(RPM,now),p=get(TORQUE,now),ref=get(REF,now);return r==null||p==null||ref==null||ref<=0||p<=0||r<=0||Math.abs(times[RPM]-times[TORQUE])>1000?null:p/100*ref*r/7120.909;}
+    synchronized Double engineHp(long now){Double r=get(RPM,now),p=get(TORQUE,now),ref=get(REF,now);return r==null||p==null||ref==null||ref<=0||p<=0||r<=0||Math.abs(times[RPM]-times[TORQUE])>(strict?250:1000)||strict&&(now-times[RPM]>600||now-times[TORQUE]>600)?null:p/100*ref*r/7120.909;}
     static int match(double value,double[] options,double tolerance){int best=0;double error=100,second=100;for(int i=0;i<options.length;i++){double e=Math.abs(value/options[i]-1);if(e<error){second=error;error=e;best=i+1;}else if(e<second)second=e;}return error<=tolerance&&second-error>.025?best:0;}
     static double rpmPerMph(int gear){return RATIOS[gear-1]*FINAL[gear-1]/(60*MILES_PER_WHEEL_REV);}
     synchronized Integer gear(long now){
+        Dct.Sample s=transmission(now);
+        if(s!=null){
+            gearLabel="TCM";
+            return s.current>=1&&s.current<=7?s.current:null;
+        }
         Double r=get(RPM,now),v=get(SPEED,now); gearLabel="Unavailable";
+        if(strict){Integer direct=actualGear(now);if(direct!=null&&direct>=1&&direct<=7){gearLabel="ECU reported";return direct;}return null;}
         if(r==null||v==null||v<8||r<900||Math.abs(times[RPM]-times[SPEED])>650){resetGear();return null;}
         double ratio=r/v; double[] options=new double[7];for(int i=0;i<7;i++)options[i]=rpmPerMph(i+1);
         int est=match(ratio,options,.075); Double actual=get(GEAR,now); Integer direct=actualGear(now);int reported=0;
@@ -92,6 +178,6 @@ final class Telemetry {
         }
         return n + "/4" + names;
     }
-    synchronized String summary(long now){StringBuilder s=new StringBuilder();for(int i=0;i<Obd.PIDS.length;i++){int p=Obd.PIDS[i];Double v=get(p,now);s.append(String.format(Locale.US,"%02X  %-20s %s | %s | %s | %.2f Hz (%d)\n",p,Obd.NAMES[i],v==null?"-":String.format(Locale.US,"%.2f",v),state(p,now),age(p,now)<0?"-":age(p,now)+" ms",hz(p),count(p)));}return s.toString();}
+    synchronized String summary(long now){StringBuilder s=new StringBuilder();for(int p:Profiles.ALL){if(Profiles.index(p)>=0&&count(p)==0&&!supports(p))continue;Double v=get(p,now);s.append(String.format(Locale.US,"%02X  %-20s %s | %s | %s | %.2f Hz (%d)\n",p,Profiles.name(p),v==null?"-":String.format(Locale.US,"%.2f",v),state(p,now),age(p,now)<0?"-":age(p,now)+" ms",hz(p),count(p)));}return s.toString();}
     static Telemetry demo(long now){Telemetry t=new Telemetry();boolean[] b=new boolean[256];for(int p:Obd.PIDS)b[p]=true;b[GEAR]=false;t.configure(b,"SIMULATED");for(int i=4;i>=0;i--){long time=now-i*550;double speed=62-i*2; t.put(SPEED,speed,time);t.put(RPM,speed*rpmPerMph(3),time);t.put(MAP,25.9,time);t.put(BARO,14.4,time);t.put(COOL,194.0,time);t.put(IAT,92.0,time);t.put(THROTTLE,73.0,time);t.put(TIMING,12.0,time);t.put(TORQUE,87.0,time);t.put(REF,300.0,time);t.gear(time);}return t;}
 }

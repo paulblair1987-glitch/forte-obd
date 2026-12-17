@@ -16,7 +16,7 @@ final class PerformanceLog {
             "a4_ratio","a4_status","gear","engine_hp_ecu_est","wheel_hp_road_est"};
     static final String[] LABELS = {"RPM","Speed","Manifold pressure","Barometric pressure","Boost / vacuum",
             "Coolant","Intake air","Throttle","Ignition timing","Actual torque","Reference torque",
-            "A4 ratio","A4 status","Forward gear","Engine HP · ECU est.","Wheel HP · road est."};
+            "A4 ratio","A4 status","Gear (0 P/N, 14 R)","Engine HP · ECU est.","Wheel HP · road est."};
     static final String[] UNITS = {"rpm","mph","psi abs","psi abs","psi rel","°F","°F","%","°","%","Nm",
             "ratio","code","gear","HP","HP"};
     private static final int[] PIDS = {Telemetry.RPM,Telemetry.SPEED,Telemetry.MAP,Telemetry.BARO,
@@ -96,6 +96,8 @@ final class PerformanceLog {
             Double boost = data.boost(now);
             Integer code = data.actualGear(now);
             Integer gear = data.gear(now);
+            Dct.Sample observed=data.transmission(now);
+            if(observed!=null)gear=observed.current;
             Double engine = data.engineHp(now);
             Double wheel = data.wheelHp(now);
             if (boost != null) {
@@ -104,12 +106,14 @@ final class PerformanceLog {
             }
             if (code != null) {
                 values[12] = code;
-                ages[12] = data.gearAge(now);
+                ages[12] = data.statusAge(now);
             }
             if (gear != null) {
                 values[13] = gear;
                 ages[13] = Math.max(ages[RPM], ages[SPEED]);
-                if (data.gearLabel().startsWith("ECU"))
+                if ("TCM".equals(data.gearLabel()) || "ECU reported".equals(data.gearLabel()))
+                    ages[13] = data.gearAge(now);
+                else if (data.gearLabel().startsWith("ECU"))
                     ages[13] = Math.max(ages[13], Math.max(ages[11], ages[12]));
             }
             if (engine != null) {
@@ -145,6 +149,11 @@ final class PerformanceLog {
         final Stats stats = new Stats();
         String name = "";
         String utc = "";
+        int declared=-1;
+        String saveState(){
+            return count==0||declared!=count||state.isEmpty()||state.equals("interrupted")?"Incomplete":
+                dropped>0?"Saved with "+dropped+" drops":"Saved";
+        }
         String state = "interrupted";
         int channels = DEFAULT_CHANNELS;
         int count;
@@ -191,6 +200,7 @@ final class PerformanceLog {
                         result.utc = cells[1];
                         result.channels = Integer.parseInt(cells[4]);
                     } else if ("end".equals(cells[0])) {
+                        result.declared = Integer.parseInt(cells[8]);
                         result.dropped = Integer.parseInt(cells[9]);
                         result.state = cells[7];
                     } else if ("sample".equals(cells[0])) {
@@ -222,6 +232,9 @@ final class PerformanceLog {
         return result;
     }
 
+    static boolean matchesHeader(String line){return HEADER.trim().equals(line);}
+    static String channelColumns(){return HEADER.trim().substring(HEADER.indexOf(",rpm,"));}
+    static String emptyColumns(){return ",,,,,,,,,,"+blanks();}
     private static String header() {
         StringBuilder out = new StringBuilder("kind,utc,elapsed_ms,session,graph_channels_mask,gear_source,a4_raw_hex,end_reason,samples_written,samples_dropped,sample_interval_ms");
         for (String key : KEYS) out.append(',').append(key).append(',').append(key).append("_age_ms");

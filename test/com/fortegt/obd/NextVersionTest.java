@@ -24,8 +24,18 @@ public final class NextVersionTest {
         t=Telemetry.demo(100000);check(t.wheelHp(100000)>0,"accelerating demo wheel estimate");check(t.wheelHp(104000)==null,"stale wheel estimate");Telemetry old=t.offlineCopy();check(old.get(12,100000)==null&&old.count(12)==5,"disconnect preserves stats not readings");
         Generation gen=new Generation();int pair=gen.next();check(gen.active(pair),"pair started");gen.next();check(!gen.active(pair),"timeout ignores late token");int connection=gen.next();gen.next();check(!gen.active(connection),"disconnect rejects callback");int reconnect=gen.next();check(gen.active(reconnect)&&!gen.active(connection),"reconnect has fresh token");
         // Deterministic simulated 45 ms service time, 60-second model, all channels advertised.
-        t=data();PollPlan plan=new PollPlan(all());long now=0;while(now<60000){int index=plan.next();now=Math.max(now,plan.due(index))+45;if(now>=60000)break;int pid=Obd.PIDS[index];t.put(pid,1.0,now);plan.complete(index,now);}check(t.hz(12)>t.hz(5)&&t.hz(5)>t.hz(51),"poll priority");check(t.count(0xA4)>0&&t.count(0x63)>0,"extended no starvation");System.out.println("Simulated 45 ms service time, 60 s, all PIDs supported (NOT vehicle measurements):");System.out.print(t.summary(now));
+        t=data();PollPlan plan=new PollPlan(all());long now=0;while(now<60000){int index=plan.next(now);now=Math.max(now,plan.due(index))+45;if(now>=60000)break;int pid=Obd.PIDS[index];t.put(pid,1.0,now);plan.complete(index,now);}check(t.hz(12)>t.hz(5)&&t.hz(5)>t.hz(51),"poll priority");check(t.count(0xA4)>0&&t.count(0x63)>0,"extended no starvation");System.out.println("Simulated 45 ms service time, 60 s, all PIDs supported (NOT vehicle measurements):");System.out.print(t.summary(now));
         File dir=Files.createTempDirectory("forte-csv").toFile();CsvLog log=new CsvLog(dir);log.row(123,"reply","010C","","","a\r\nb,\"c\"");ByteArrayOutputStream copy=new ByteArrayOutputStream();log.close();log.await(3000);log.copyTo(copy);String csv=copy.toString("UTF-8");check(csv.contains("utc,elapsed_ms,event")&&csv.contains("a\\r\\nb,\"\"c\"\"")&&csv.contains(",123,"),"CSV timestamp and escaping");check(log.file().delete()&&dir.delete(),"clean test output");
+        // The dashboard and logger's Home control uses the same bounds as the renderer.
+        for (NeonLayout.DashboardButton button : NeonLayout.DashboardButton.values()) {
+            check(NeonLayout.DashboardButton.at(button.x + button.width / 2f, 55) == button,
+                    "tap in center of " + button);
+            check(NeonLayout.DashboardButton.at(button.x + button.width, 55) == null,
+                    "right edge falls outside " + button);
+        }
+        check(NeonLayout.DashboardButton.at(1800, 19) == null, "above Home");
+        check(NeonLayout.DashboardButton.at(1800, 92) == null, "below Home");
+        check(NeonLayout.DashboardButton.at(1729, 55) == null, "gap before Home");
         System.out.println("NextVersionTest passed: "+assertions+" assertions");
     }
 }

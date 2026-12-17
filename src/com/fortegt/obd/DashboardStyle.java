@@ -14,7 +14,7 @@ final class DashboardStyle {
         switch (clamp(style)) {
             case TRACK: return "Track";
             case OBSIDIAN: return "GT Obsidian";
-            default: return "Horizon";
+            default: return "GT Theme";
         }
     }
 
@@ -22,7 +22,7 @@ final class DashboardStyle {
         switch (clamp(style)) {
             case TRACK: return "Minimal performance view with aggressive tach emphasis";
             case OBSIDIAN: return "Dark OEM-plus GT style with red highlights";
-            default: return "Synthwave horizon cockpit with neon accents";
+            default: return "GT emblem with cyan and magenta accents";
         }
     }
 
@@ -30,7 +30,7 @@ final class DashboardStyle {
         switch (clamp(style)) {
             case TRACK: return "TRK";
             case OBSIDIAN: return "OBS";
-            default: return "HRZ";
+            default: return "GT";
         }
     }
 }

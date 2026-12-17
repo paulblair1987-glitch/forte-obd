@@ -13,15 +13,17 @@ final class LoggerLayout {
     private static final int[] COLORS = {CYAN, MAGENTA, AMBER};
 
     static void render(Draw d, int style, boolean demo, boolean saved, boolean recording,
-                       String detail, String telemetry, long end, int range, int channels,
+                       String detail, String telemetry, String localTime, long end, int range, int channels,
                        ArrayDeque<PerformanceLog.Frame> frames) {
         int accent = style == DashboardStyle.HORIZON ? CYAN : RED;
         int background = style == DashboardStyle.HORIZON ? BG : 0xff0c0d11;
         int panel = style == DashboardStyle.HORIZON ? PANEL : 0xff191b21;
         d.rect(0, 0, 1920, 720, 0, background);
         txt(d, saved ? "SESSION REVIEW" : "PERFORMANCE LOGGER", 40, 57, 37, WHITE, true);
-        right(d, saved ? "SAVED SESSION" : demo ? "DEMO · SYNTHETIC" : recording ? "● REC" : "FORTE OBD",
-                1880, 55, 27, recording ? RED : accent, true);
+        right(d, saved ? "SAVED SESSION" : demo ? "DEMO · SYNTHETIC" : recording ? "● REC" : "GT PERFORMANCE",
+                1706, 55, 27, recording ? RED : accent, true);
+        center(d, localTime, 960, 57, 33, WHITE, true);
+        DashboardButton.HOME.draw(d, "HOME", accent);
         txt(d, detail, 40, 98, 25, MUTED, false);
         txt(d, telemetry, 40, 132, 21, WHITE, false);
         int lane = 0;

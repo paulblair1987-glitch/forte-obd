@@ -1,0 +1,14 @@
+const fs=require('fs'),assert=require('assert');
+const html=fs.readFileSync('tools/DriveLab.html','utf8').replace(/\r\n/g,'\n');
+const source=fs.readFileSync('phone/DriveLab.java','utf8');
+const embedded=JSON.parse(source.slice(source.indexOf('HTML=')+5).trim().slice(0,-2));
+assert.strictEqual(embedded,html);
+const d=[[],[]],status={},$=()=>status;
+eval(html.slice(html.indexOf('function load'),html.indexOf('for(let i=0;i<2;i++)'))+';global.parseDrive=load;');
+const h='rpm,mode,ecu_boost_psi,phone_elapsed_ms\n';
+parseDrive(h+'751,N75,  ,10\n755,N75,4,11\n9,N75,xx,20\n777,N75,3,10',0);
+assert.equal(d[0][0].ecu_boost_psi,null);assert.equal(d[0].length,2);assert(status.textContent.includes('2 skipped'));
+assert.throws(()=>parseDrive(h.replace('mode','rpm')+'1,2,3,4',1));
+assert.throws(()=>parseDrive(h+' ,N75,2,100',1));
+parseDrive(h+'800,Legacy,1,5000',1);assert.equal(d[1][0].rpm,800);
+console.log('PASS embedded Drive Lab, reordered columns, whitespace, skipped rows, duplicate headers and invalid data');
