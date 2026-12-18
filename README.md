@@ -2,15 +2,16 @@
 
 GT Performance is an independent, read-only dashboard and drive logger for the Kia Forte GT. The Android phone app reads an OBDLink LX over Bluetooth, records the drive, and relays live readings to the GT Performance app on a compatible Gen5W radio running NEMESIS. The dashboard includes RPM, boost, speed, fueling, and optional 7-DCT telemetry on the tested configuration.
 
-## 0.5.13 beta
+## Android 0.5.19 beta
 
 - [Quick setup and first test](START-HERE.md)
 - [Bug-report template](BUG-REPORT.md)
-- [Offline regression results](validation/0.5.13-regression.md)
+- [GitHub release and downloads](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/v0.5.19)
+- [Whiskey Six downloads and leaderboard](https://whiskey6.xyz/gt-performance/)
 
-The first test configuration is a 2023 Forte GT, OBDLink LX, Android 12 or newer, and Gen5W with NEMESIS. Beta signup is open to everyone. Different setups are welcome in feedback, and hardware support is confirmed through testing. This repository contains the source. Testers receive the signed installer bundle separately.
+The first test configuration is a 2023 Forte GT, OBDLink LX, Android 12 or newer, and Gen5W with NEMESIS. Beta signup is open to everyone. Different setups are welcome in feedback, and hardware support is confirmed through testing. The iPhone 0.1.4 AltStore preview is available for first-hardware testing with the OBDLink CX.
 
-Automatic drives use engine-only monitoring. For the tested Forte GT and LX, optional 7-DCT monitoring starts on manual drives after the parked checks. When the TCM reports the stationary first/first pattern, the dash can show **TCM ready** with the actual gear blank. Factory signals are experimental. The 0.5.13 regression run passed 216 paired polling trials. Independent installs and in-car operation are part of the first tester round.
+Leave experimental 7-DCT monitoring and factory signals off for the first engine-only test. Use **Share latest run on Whiskey Six** after saving a drive to review peak telemetry in the browser. Published leaderboard results require a closed-course run. Raw logs stay on the device during leaderboard sharing.
 
 Use the stock instrument cluster as your driving reference. Set up the apps and review logs while parked. [Open a GitHub issue](https://github.com/paulblair1987-glitch/forte-obd/issues/new) with the build, configuration, steps, and exact error. Keep VINs and raw logs out of public issues.
 
