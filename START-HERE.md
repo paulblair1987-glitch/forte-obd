@@ -1,13 +1,13 @@
-# GT Performance 0.5.13 beta
+# GT Performance 0.5.19 beta
 
 GT Performance is an independent, read-only dashboard and logger for the Kia Forte GT. The initial test setup is a 2023 Forte GT, OBDLink LX, Android 12 or newer, and a compatible Gen5W radio that already runs NEMESIS. Tell us what hardware you have if your setup differs.
 
 ## Install while parked
 
-1. Extract the beta download on a computer. Copy **GT-Performance-Phone-0.5.13.apk** to the phone and open it from Downloads. Follow Android’s installer prompts.
-2. For a dedicated NEMESIS test USB, extract **GT-Performance-Radio-0.5.13-NEMESIS-USB.zip** to its root. The root should contain **NEMESIS.data** beside **packages**. If your USB already has a menu, use a separate test USB to preserve it.
-3. With the radio started, insert the test USB. Open the NEMESIS package store, select **USB**, then select **GT Performance 0.5.13** and install.
-4. These beta installers use a different signing certificate from the private test builds. Start with a fresh installation on each device. If either installer finds a private build already installed, export and save its logs first and report the installer message so we can help with the transition.
+1. Extract the beta download on a computer. Copy **GT-Performance-Phone-0.5.19.apk** to the phone and open it from Downloads. Follow Android’s installer prompts.
+2. For a dedicated NEMESIS test USB, extract **GT-Performance-Radio-0.5.19-NEMESIS-USB.zip** to its root. The root should contain **NEMESIS.data** beside **packages**. If your USB already has a menu, use a separate test USB to preserve it.
+3. With the radio started, insert the test USB. Open the NEMESIS package store, select **USB**, then select **GT Performance 0.5.19** and install.
+4. These beta installers use a different signing certificate from the private test builds. Update an existing public beta installation in place. If either installer finds a private build already installed, export and save its logs first and report the installer message so we can help with the transition.
 
 ## Run the first test
 

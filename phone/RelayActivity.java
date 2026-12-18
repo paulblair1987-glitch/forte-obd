@@ -233,8 +233,7 @@ public final class RelayActivity extends Activity {
         Telemetry t=loop.data;
         if(preset!=t.profile&&t.requested.get()<0){preset=t.profile;profileButton.setText("MODE   /   "+Profiles.LABEL[preset]);}
         StringBuilder b=new StringBuilder();
-        b.append("Min / max   RPM ").append(Profiles.range(t,12)).append("   MPH ").append(Profiles.range(t,13)).append("\nECU psi ").append(Profiles.range(t,0));
-        if(Profiles.fueling(t.profile))b.append("\nTarget + rail  ").append(loop.railGroup?"paired":"single")
+        if(Profiles.fueling(t.profile))b.append("Target + rail  ").append(loop.railGroup?"paired":"single")
                 .append("    Timing  ").append(loop.timingGroup?"grouped":"single");
         MotionLog m=RelayService.motion;
         if(m!=null&&m.enabled>0)b.append("    Motion ").append(m.samples);
@@ -243,10 +242,14 @@ public final class RelayActivity extends Activity {
             b.append(t.get(p,now)==null?t.state(p,now):num(t.recentHz(p,now),2)+" Hz");
         }
         if(t.get(1,now)!=null||"CONFLICT".equals(loop.readiness))b.append("\nReadiness    ").append(Profiles.readiness(loop.readiness));
-        signals.setVisibility(View.VISIBLE);signals.setText(b.toString());
+        String details=b.toString().trim();
+        signals.setVisibility(details.isEmpty()?View.GONE:View.VISIBLE);signals.setText(details);
     }
     private TextView rates;
     private TextView[] nums=new TextView[9];
+    private final TextView[] ranges=new TextView[3];
+    private static final int[] RANGE_PIDS={Telemetry.RPM,0,Telemetry.SPEED};
+    private static final String[] RANGE_NAMES={"RPM","ECU boost PSI","MPH"};
     private boolean wasActive;
     private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density);}
     private void row(LinearLayout parent,int first,String... labels){
@@ -264,6 +267,17 @@ public final class RelayActivity extends Activity {
             TextView v=nums[first+i]=title(tile,"—",first==0?29:21);
             v.setPadding(0,dp(3),0,0);v.setSingleLine(true);
             v.setTypeface(Typeface.DEFAULT_BOLD);v.setTextColor(i==1?0xffff649b:0xff63f4f3);
+            if(first==0){
+                TextView range=ranges[i]=title(tile,"MIN —   MAX —",10);
+                range.setPadding(0,dp(4),0,0);range.setTextColor(0xffb4c5df);
+            }
+        }
+    }
+    private void showRanges(Telemetry data){
+        for(int i=0;i<ranges.length;i++){
+            String range=data==null?"MIN —   MAX —":Profiles.labelledRange(data,RANGE_PIDS[i]);
+            ranges[i].setText(range);
+            ranges[i].setContentDescription(RANGE_NAMES[i]+" session min and max: "+range);
         }
     }
     private String num(Double v,int decimals){return v==null?"—":String.format(Locale.US,"%."+decimals+"f",v);}
@@ -272,7 +286,7 @@ public final class RelayActivity extends Activity {
         SensorBus bus=RelayService.sensors;DriveLog log=RelayService.drive;
         if(loop==null||bus==null||log==null){
             dctInfo.setVisibility(View.GONE);
-            if(wasActive){signals.setVisibility(View.GONE);for(TextView v:nums)v.setText("—");rates.setText("Drive ended");wasActive=false;}
+            if(wasActive){signals.setVisibility(View.GONE);for(TextView v:nums)v.setText("—");showRanges(null);rates.setText("Drive ended");wasActive=false;}
             return;
         }
         wasActive=true;
@@ -284,6 +298,7 @@ public final class RelayActivity extends Activity {
                 Dct.gear(d.current),Dct.gear(d.next),t.dctRate(n),n-d.time,d.odd,d.degrees(1),d.even,d.degrees(2),t.dctState));
         extras(loop,n);Double[] values={t.get(12,n),t.boost(n),t.get(13,n),t.get(5,n),t.get(15,n),bus.read(SensorBus.Channel.GPS_MPH,n)};
         for(int i=0;i<6;i++)nums[i].setText(num(values[i],i==1||i==5?1:0));
+        showRanges(t);
         int ref=t.showAfr?t.ratio:0;
         nums[6].setText(Profiles.mix(t.get(52,n),ref));
         nums[7].setText(Profiles.mix(t.get(68,n),ref));
@@ -386,18 +401,18 @@ public final class RelayActivity extends Activity {
         fuel=new Button(this);fuel.setAllCaps(false);fuelLabel();body.addView(fuel,-1,-2);
         fuel.setOnClickListener(v->chooseFuel());
         shortcuts(body);
-        rates=title(body,"GT Performance 0.5.13   ·   Close other scanner apps first.",14);
+        rates=title(body,"GT Performance 0.5.19   ·   Close other scanner apps first.",14);
         rates.setTextColor(0xffc8cce1);
         vehicle=new Button(this);vehicle.setAllCaps(false);
         vehicle.setOnClickListener(v->chooseVehicle());body.addView(vehicle,-1,-2);
-        dctOption=option(body,"7-DCT · manual starts only",isForte()&&KiaLink.prefs(this).getBoolean("dct_confirmed_gt",false));
+        dctOption=option(body,"7-DCT · start in Park",isForte()&&KiaLink.prefs(this).getBoolean("dct_confirmed_gt",false));
         vehicleUi();
         dctOption.setOnCheckedChangeListener((box,on)->{
             if(!on){KiaLink.prefs(this).edit().putBoolean("dct_confirmed_gt",false).apply();return;}
             if(!isForte()||RelayService.running){box.setChecked(false);return;}
             new android.app.AlertDialog.Builder(this)
-              .setTitle("Forte GT 7-DCT · 0.5.13")
-              .setMessage("For this 2023 Forte GT and OBDLink LX only. Start in Park at idle. Start drive will include read-only TCM data. Auto-start stays engine-only. Turn this off before changing cars.")
+              .setTitle("Forte GT 7-DCT · 0.5.19")
+              .setMessage("For this 2023 Forte GT and OBDLink LX only. Start in Park at idle. Read-only transmission data is available on manual and Kia link starts. Turn this off before changing cars.")
               .setPositiveButton("Enable",(d,w)->{
                   if(isForte()&&!RelayService.running&&box.isChecked())
                       KiaLink.prefs(this).edit().putBoolean("dct_confirmed_gt",true).apply();
@@ -418,7 +433,7 @@ public final class RelayActivity extends Activity {
         stop.setText("End drive");
         stop.setOnClickListener(v -> startService(new Intent(this, RelayService.class).setAction("stop")));
         controls.addView(stop,new LinearLayout.LayoutParams(0,-2,1));
-        logInfo=title(body,"Auto log  ·  256 MiB drive budget  ·  No auto-delete",15);
+        logInfo=title(body,"Auto log  ·  "+DriveLog.BUDGET_LABEL+" drive budget  ·  No auto-delete",15);
         export=new Button(this);
         export.setText("Export logs to Downloads");
         export.setOnClickListener(v -> exportLogs());
@@ -431,6 +446,8 @@ public final class RelayActivity extends Activity {
         body.addView(signals);
         Button history=new Button(this);history.setText("Drive history  /  Replay & compare");body.addView(history);
         history.setOnClickListener(v->history());
+        Button leaderboard=new Button(this);leaderboard.setText("Share latest run on Whiskey Six");body.addView(leaderboard);
+        leaderboard.setOnClickListener(v->openLeaderboard());
         LinearLayout devicesPanel=section(body,"Scanner & display",getPreferences(0).getString("lx","").isEmpty()||!permitted());
         title(devicesPanel,"Scanner",15);
         scanner = new Spinner(this);
@@ -446,7 +463,7 @@ public final class RelayActivity extends Activity {
                 requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION},2);
         });
         motion=option(logging,"Log motion sensors · extra storage",getPreferences(0).getBoolean("motion",false));
-        automatic=option(devicesPanel,"Auto-start on Kia link · no GPS or DCT",getSharedPreferences("kia_link",0).getBoolean("armed",false));
+        automatic=option(devicesPanel,"Auto-start on Kia link · no GPS",getSharedPreferences("kia_link",0).getBoolean("armed",false));
         if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=0){
             Button notify=new Button(this);notify.setText("Enable drive notification");devicesPanel.addView(notify);
             notify.setOnClickListener(v->requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},3));
@@ -523,7 +540,7 @@ public final class RelayActivity extends Activity {
                 names[i]=android.text.format.DateFormat.format("MMM d, yyyy  h:mm:ss a",
                     Long.parseLong(saved[i].getName().split("-")[1]))+String.format(Locale.US,"  ·  %.2f MiB",size/1048576.);
             }
-            String used=String.format(Locale.US,"Drive logs  ·  %.1f / 256 MiB",DriveLog.usage(root)/1048576.);
+            String used=String.format(Locale.US,"Drive logs  ·  %.1f MiB / %s",DriveLog.usage(root)/1048576.,DriveLog.BUDGET_LABEL);
             runOnUiThread(()->{
                 if(isDestroyed()||isFinishing())return;
                 new android.app.AlertDialog.Builder(this).setTitle(used)
@@ -544,6 +561,41 @@ public final class RelayActivity extends Activity {
                     }).show()).setNegativeButton("Close",null).show();
             });
         },"Forte storage").start();
+    }
+    private void openLeaderboard(){
+        if(copying||RelayService.running||RelayService.saving()){
+            Toast.makeText(this,"End drive before sharing",Toast.LENGTH_SHORT).show();return;
+        }
+        File[] drives=DriveLog.exportable(DriveLog.sessions(new File(getFilesDir(),"drives")));
+        if(drives.length==0){Toast.makeText(this,"No drives saved",Toast.LENGTH_SHORT).show();return;}
+        copying=true;
+        new Thread(()->{
+            String payload=null;
+            try{
+                DriveMetrics metrics=DriveMetrics.analyze(DriveLog.parts(drives[0]),null);
+                java.util.Map<String,Double> peaks=metrics.leaderboardPeaks();
+                if(!peaks.isEmpty())payload=new org.json.JSONObject(peaks).toString();
+            }catch(IOException error){android.util.Log.w("GTPerformance","Could not read latest drive",error);}
+            String draft=payload;
+            runOnUiThread(()->{
+                copying=false;
+                if(isFinishing()||isDestroyed()||RelayService.running||RelayService.saving())return;
+                if(draft==null){
+                    Toast.makeText(this,"No eligible readings in the latest completed drive",Toast.LENGTH_LONG).show();
+                    return;
+                }
+                new android.app.AlertDialog.Builder(this).setTitle("Review latest run on Whiskey Six")
+                    .setMessage("The browser opens with the calculated speed, boost, RPM and estimated power, when available. It leaves out the raw log, location and drive time. Review the numbers before you publish.")
+                    .setNegativeButton("Cancel",null).setPositiveButton("Review on website",(dialog,which)->{
+                        if(RelayService.running||RelayService.saving())return;
+                        Uri url=Uri.parse("https://whiskey6.xyz/gt-performance/#run-data="+Uri.encode(draft));
+                        try{startActivity(new Intent(Intent.ACTION_VIEW,url));}
+                        catch(android.content.ActivityNotFoundException error){
+                            Toast.makeText(this,"No browser available",Toast.LENGTH_LONG).show();
+                        }
+                    }).show();
+            });
+        },"Leaderboard drive review").start();
     }
     private void history(){
         if(copying||RelayService.running||RelayService.saving()){Toast.makeText(this,"End drive before review",Toast.LENGTH_SHORT).show();return;}
@@ -617,7 +669,7 @@ public final class RelayActivity extends Activity {
         });
     }
     private void exportLogs(){
-        File[] sessions=DriveLog.sessions(new File(getFilesDir(),"drives"));
+        File[] sessions=DriveLog.exportable(DriveLog.sessions(new File(getFilesDir(),"drives")));
         boolean archived=ArchivedLogs.available(new File(getFilesDir(),"relay-logs"));
         if(sessions.length==0 && !archived){
             Toast.makeText(this,"No saved drives to export yet.",Toast.LENGTH_SHORT).show();
@@ -785,7 +837,7 @@ public final class RelayActivity extends Activity {
             return;
         }
         String lxName = devices.get(a).getName();
-        if (lxName == null || !lxName.toUpperCase(Locale.US).contains("OBDLINK LX")) {
+        if (!AutoStartPolicy.isLx(lxName)) {
             RelayService.message = "Select OBDLink LX as the scanner.";
             return;
         }
@@ -805,7 +857,7 @@ public final class RelayActivity extends Activity {
             .putInt("profile",preset).putInt("mask",mask)
             .putBoolean("armed",!kia.isEmpty()&&automatic.isChecked()).apply();
         intent.putExtra("gps",gps.isChecked());intent.putExtra("group",group.isChecked());
-        logInfo.setText("Auto log  ·  256 MiB drive budget  ·  No auto-delete");
+        logInfo.setText("Auto log  ·  "+DriveLog.BUDGET_LABEL+" drive budget  ·  No auto-delete");
         try { startForegroundService(intent); }
         catch (RuntimeException failure) { RelayService.message = "Could not start relay. Check Nearby devices permission."; }
     }

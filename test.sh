@@ -24,6 +24,8 @@ else
 fi
 java -ea -cp "$work" com.fortegt.obd.Release511Check
 java -ea -cp "$work" com.fortegt.obd.Release512Check
+java -ea -cp "$work" com.fortegt.obd.Release515Check
+java -ea -cp "$work" com.fortegt.obd.Release516Check test/fixtures/telemetry-contract.csv
 java -ea -cp "$work" com.fortegt.obd.FuelTiming
 java -ea -cp "$work" com.fortegt.obd.RateCheck
 if [[ $# -gt 0 ]]; then
@@ -33,7 +35,7 @@ if [[ $# -gt 0 ]]; then
     java -Djava.awt.headless=true -cp "$work" com.fortegt.obd.RenderPreview "$1/Forte-OBD-0.5.12-${style}-offline.png" offline "$style"
     java -Djava.awt.headless=true -cp "$work" com.fortegt.obd.RenderPreview "$1/Forte-OBD-0.5.12-${style}-bounds.png" bounds "$style"
   done
-  for p in 0 1 2 3 4 5 6 7 8 9 10; do
+  for p in 0 1 2 3 4 5 6 7 8 9 10 11; do
     java -Djava.awt.headless=true -cp "$work" com.fortegt.obd.RenderPreview "$1/page$p.png" "page$p" horizon
   done
   for mode in logger-demo logger-offline history; do

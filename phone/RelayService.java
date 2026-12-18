@@ -14,6 +14,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import java.io.*;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** User-started, single-radio Bluetooth relay. A Stop action closes both sockets. */
 public final class RelayService extends Service {
@@ -89,7 +90,7 @@ public final class RelayService extends Service {
             android.content.SharedPreferences prefs=KiaLink.prefs(this);
             ratio=prefs.getInt("ratio",1470);if(!Profiles.validRatio(ratio))ratio=1470;
             showAfr=prefs.getBoolean("afr",true);
-            dctTest=AutoStartPolicy.allowDct(prefs.getString("vehicle",AutoStartPolicy.GT),automatic,
+            dctTest=AutoStartPolicy.allowDct(prefs.getString("vehicle",AutoStartPolicy.GT),
                 prefs.getBoolean("dct_confirmed_gt",false),intent.getBooleanExtra("dct",false));
             gpsOn=!automatic&&intent.getBooleanExtra("gps",false)&&checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==0;
             startForeground(48, notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE|
@@ -101,7 +102,7 @@ public final class RelayService extends Service {
         }
         running = true;
         drive=new DriveLog(new File(getFilesDir(),"drives"));
-        drive.write("app_version","GT Performance phone 0.5.13");
+        drive.write("app_version","GT Performance phone 0.5.19");
         lastScreen=null;
         logScreen();
         int tag=intent.getIntExtra("tag",0);
@@ -123,7 +124,7 @@ public final class RelayService extends Service {
         arm(16000, "LX timeout. Close other scanner apps and check the LX pairing.");
         main.post(watchdog);
         final DriveLog activeDrive=drive;
-        activeDrive.write("config","0.5.13;Mode01;groups="+intent.getBooleanExtra("group",true)+";gps="+gpsOn+";dct="+dctTest);
+        activeDrive.write("config","0.5.19;Mode01;groups="+intent.getBooleanExtra("group",true)+";gps="+gpsOn+";dct="+dctTest);
         worker=new Thread(() -> {
             try{
                 if(stopped)return;
@@ -215,6 +216,7 @@ public final class RelayService extends Service {
     }
     private void scan(String scanner,String kia,boolean grouped,DriveLog log){
         String result="LX disconnected. Close other scan apps and check ignition.";
+        String stage="pairing";
         try{
             BluetoothAdapter adapter=getSystemService(BluetoothManager.class).getAdapter();
             BluetoothDevice device=adapter.getRemoteDevice(scanner);
@@ -234,6 +236,7 @@ public final class RelayService extends Service {
                     if(stopped)return;
                 }
                 arm(16000,"LX connection timed out. Check scanner power and pairing.");
+                stage="rfcomm_connect";
                 try{
                     sock=device.createRfcommSocketToServiceRecord(SPP);
                     synchronized(this){if(stopped){close(sock);return;}lx=sock;}
@@ -248,10 +251,12 @@ public final class RelayService extends Service {
                 }catch(IOException failed){
                     close(sock);
                     if(stopped)return;
+                    log.write("lx_start_failure","rfcomm_connect;attempt="+(i+1));
                     if(i+1==tries)throw failed;
                     continue;
                 }
             final BluetoothSocket startupSocket=sock;
+            stage="adapter_setup";
             final boolean[] firstSetup={true};
             final boolean[] canRetry={false};
             update("LX connected · checking engine data…");
@@ -301,6 +306,7 @@ public final class RelayService extends Service {
             };
             try{initialized=initialize(wire,log);break;}
             catch(IOException err){
+                if(!stopped)log.write("lx_start_failure","adapter_setup;attempt="+(i+1)+";last="+pending);
                 if(!canRetry[0]||stopped||i+1==tries||link.incomplete())throw err;
                 // Never reuse a connection after a lost prompt. No ECU request has been sent.
                 close(startupSocket);log.write("startup_retry","ATE0;new_socket");
@@ -311,8 +317,9 @@ public final class RelayService extends Service {
             log.write("supported",loop.data.bitmap());
             loop.data.ratio=ratio;loop.data.showAfr=showAfr;
             loop.custom=customMask;loop.select(initialProfile);
+            stage="initial_poll";
             loop.prime(grouped);
-            if(dctTest)loop.startDct(grouped);
+            if(dctTest)loop.startDct(grouped,automatic);
             synchronized(this){if(stopped)return;live=loop;}
             main.post(()->{
                 if(stopped)return;
@@ -325,8 +332,10 @@ public final class RelayService extends Service {
                 displayWorker=new Thread(()->listen(adapter,kia,loop,log),"Forte display");
                 displayWorker.start();
             }else update("Live · Phone only");
+            stage="live_poll";
             while(!stopped){long wait=loop.step();if(wait>0)Thread.sleep(wait);}
         }catch(Exception e){
+            if(!stopped)log.write("lx_session_failure",stage+";"+e.getClass().getSimpleName());
             if(link.incomplete())result="TCM link interrupted. Check LX before restarting.";
             else if(e instanceof IOException&&e.getMessage()!=null&&
              (e.getMessage().endsWith("timeout")||e.getMessage().startsWith("DCT restore")||e.getMessage().startsWith("Engine stopped")||e.getMessage().startsWith("No ")||e.getMessage().startsWith("Adapter rejected")))result=e.getMessage();
@@ -391,8 +400,9 @@ public final class RelayService extends Service {
         final DriveLog log=drive;
         if(log!=null)log.write("stop_requested",why);
         final long until=SystemClock.elapsedRealtime()+28000;
+        final AtomicBoolean awaitingBluetooth=new AtomicBoolean(true);
         Runnable stuck=()->{
-            if(!running||drive!=log)return;
+            if(!running||drive!=log||!awaitingBluetooth.compareAndSet(true,false))return;
             restartBlocked=true;
             message="Bluetooth cleanup unconfirmed. Reset LX and force stop GT Performance before restarting.";
             if(log!=null){log.write("stop","cleanup_unconfirmed");log.finish();}
@@ -420,6 +430,8 @@ public final class RelayService extends Service {
                 if(display.isAlive())message="Finishing drive · Kia link still closing.";
                 if(!finishedBy(display,until)){main.post(stuck);return;}
             }
+            // Once the Bluetooth workers have exited, slow journal I/O cannot trigger a Bluetooth timeout.
+            if(!awaitingBluetooth.compareAndSet(true,false))return;
             boolean incomplete=link.incomplete();
             String result=incomplete?"TCM cleanup unconfirmed. Reset LX before restarting.":why;
             if(log!=null){

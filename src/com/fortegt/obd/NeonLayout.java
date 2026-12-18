@@ -188,7 +188,12 @@ final class NeonLayout {
         String speed = fmt(t.get(Telemetry.SPEED, now), "%.0f");
         if ("—".equals(speed)) speed = "-";
         segText(d, speed, cx, y + 34, 1.28f, WHITE, dim);
-        center(d, "MPH", cx, y + 196, 25, accent, true);
+        center(d, "MPH", cx - 104, y + 196, 25, accent, true);
+        drawRange(d, t, Telemetry.SPEED, cx + 58, y + 196);
+    }
+
+    private static void drawRange(Draw d, Telemetry data, int pid, float x, float y) {
+        center(d, Profiles.labelledRange(data, pid), x, y, 18, MUTED, true);
     }
 
     static void renderGearBadge(Draw d, Telemetry t, long now, float cx, float y, int accent, int dim) {
@@ -225,6 +230,7 @@ final class NeonLayout {
             for (int i = 0; i <= 8; i++) { double a = 146 + i * 31; tick(d, cx, cy, 148, 158, a, 2, i >= 7 ? MAGENTA : MUTED); double q = Math.toRadians(a); center(d, Integer.toString(i), cx + (float) Math.cos(q) * 127, cy + (float) Math.sin(q) * 127 + 7, 21, WHITE, true); if (i < 8) tick(d, cx, cy, 152, 158, a + 15.5, 1, LINE); }
             String rpmTxt = fmt(rpm, "%.0f"); if ("—".equals(rpmTxt)) rpmTxt = "-"; segText(d, rpmTxt, cx, 310, .70f, WHITE, 0xff1d2330); center(d, "RPM", cx, 415, 23, CYAN, true); center(d, "× 1000", cx, 476, 17, MUTED, true);
 
+            drawRange(d, t, Telemetry.RPM, cx, 522);
             renderSpeedBlock(d, t, now, 960, 212, CYAN, 0xff21263f);
             renderGearBadge(d, t, now, 960, 441, PURPLE, 0xff1c2231);
 
@@ -235,6 +241,7 @@ final class NeonLayout {
             d.line(zero, 379, zero, 434, 3, WHITE); if (boost != null) { float end = bx + bw * (float) (Math.max(-15, Math.min(30, boost)) + 15) / 45; d.line(end, 384, end, 427, 3, WHITE); }
             for (int i = -15; i <= 30; i += 15) { float x = bx + bw * (i + 15) / 45; center(d, Integer.toString(i), x, 454, 20, MUTED, true); } txt(d, "VACUUM", 1300, 489, 18, CYAN, true); right(d, "BOOST", 1822, 489, 18, MAGENTA, true);
 
+            drawRange(d, t, 0, 1561, 486);
             absolutePressures(d, t, now, 1561, 531);
             d.rect(40, 558, 1840, 124, 0, 0xff101023); path(d, LINE, 2, 40, 682, 40, 575, 57, 558, 1863, 558, 1880, 575, 1880, 682, 40, 682); d.line(57, 558, 594, 558, 3, CYAN); d.line(1326, 558, 1863, 558, 3, MAGENTA);
             float w = 1840 / 6f; int[] p = {Telemetry.COOL, Telemetry.IAT, Telemetry.THROTTLE, Telemetry.TIMING}; String[] labels = {"COOLANT", "INTAKE AIR", "THROTTLE", "IGN TIMING"}, units = {"°F", "°F", "%", "°"};
@@ -262,6 +269,7 @@ final class NeonLayout {
             center(d, "8", x1 - 8, y + 66, 18, MUTED, true);
             String rpmTxt = fmt(rpm, "%.0f"); if ("—".equals(rpmTxt)) rpmTxt = "-";
             segText(d, rpmTxt, 260, 270, .65f, WHITE, 0xff1d1f26); txt(d, "RPM", 344, 366, 24, RED, true);
+            drawRange(d, t, Telemetry.RPM, 260, 408);
             renderSpeedBlock(d, t, now, 965, 280, RED, 0xff26292e);
             renderGearBadge(d, t, now, 965, 491, RED, 0xff28262a);
 
@@ -271,7 +279,8 @@ final class NeonLayout {
             for (int i = -15; i <= 30; i += 5) { float px = 1385 + (i + 15) / 45f * 350; d.line(px, by - 12, px, by + 12, 2, i == 0 ? WHITE : 0xff51555e); center(d, Integer.toString(i), px, by + 44, 18, MUTED, false); }
             if (boost != null) { float px = 1385 + (float) ((Math.max(-15, Math.min(30, boost)) + 15) / 45f * 350); int c = boost >= 0 ? RED : CYAN; if (boost != 0) d.line(1385 + 350f / 3, by, px, by, 8, c); d.line(px, by - 27, px, by + 23, 5, c); }
 
-            absolutePressures(d, t, now, 1558, 510);
+            drawRange(d, t, 0, 1558, 495);
+            absolutePressures(d, t, now, 1558, 524);
             d.rect(70, 632, 1780, 56, 0, 0xff111317); path(d, 0xff35383f, 2, 70, 688, 70, 648, 86, 632, 1834, 632, 1850, 648, 1850, 688, 70, 688);
             String[] labels = {"COOL", "IAT", "THR", "IGN", limitedPower(t,now)?"EHP LIMITED":"EHP EST.", "WHP EST."}; Double[] vals = {t.get(Telemetry.COOL, now), t.get(Telemetry.IAT, now), t.get(Telemetry.THROTTLE, now), t.get(Telemetry.TIMING, now), t.engineHp(now), t.wheelHp(now)}; String[] units = {"°F", "°F", "%", "°", "HP", "HP"};
             for (int i = 0; i < 6; i++) { float xx = 88 + i * 292; txt(d, labels[i], xx, 662, 16, MUTED, true); center(d, fmt(vals[i], "%.0f"), xx + 110, 679, 28, WHITE, true); right(d, units[i], xx + 220, 679, 15, i < 4 ? CYAN : RED, true); }
@@ -292,6 +301,7 @@ final class NeonLayout {
             for (int i = 0; i <= 8; i++) { double a = 148 + i * 30.5; tick(d, lcx, lcy, 138, 176, a, 2, i >= 7 ? RED : 0xff7d8086); double q = Math.toRadians(a); center(d, Integer.toString(i), lcx + (float) Math.cos(q) * 112, lcy + (float) Math.sin(q) * 112 + 6, 19, WHITE, true); }
             String rpmTxt = fmt(rpm, "%.0f"); if ("—".equals(rpmTxt)) rpmTxt = "-"; segText(d, rpmTxt, lcx, 347, .63f, WHITE, 0xff202022); center(d, "RPM", lcx, 430, 22, RED, true);
 
+            drawRange(d, t, Telemetry.RPM, lcx, 469);
             renderSpeedBlock(d, t, now, 960, 200, WHITE, 0xff262628);
             renderGearBadge(d, t, now, 960, 434, RED, 0xff262628);
             center(d, (limitedPower(t,now)?"ENGINE HP / LIMITED   ":"ENGINE HP / ECU EST.   ") + fmt(t.engineHp(now), "%.0f"), 960, 537, 22, WHITE, true);
@@ -302,6 +312,7 @@ final class NeonLayout {
             for (int i = -15; i <= 30; i += 15) { double a = 148 + (i + 15) / 45.0 * 244; tick(d, rcx, rcy, 138, 176, a, 2, 0xff7d8086); double q = Math.toRadians(a); center(d, Integer.toString(i), rcx + (float) Math.cos(q) * 114, rcy + (float) Math.sin(q) * 114 + 6, 18, WHITE, true); }
             String boostTxt = fmt(boost, "%+.1f"); if ("—".equals(boostTxt)) boostTxt = "-"; segText(d, boostTxt, rcx, 347, .63f, WHITE, 0xff202022); center(d, "PSI", rcx, 430, 22, boost == null ? MUTED : boost >= 0 ? RED : CYAN, true);
 
+            drawRange(d, t, 0, rcx, 469);
             absolutePressures(d, t, now, 1560, 506);
             d.line(140, 555, 1780, 555, 2, 0xff2d2d30);
             String[] labels = {"COOLANT", "INTAKE AIR", "THROTTLE", "IGNITION", "WHEEL HP / ACCEL EST."}; Double[] vals = {t.get(Telemetry.COOL, now), t.get(Telemetry.IAT, now), t.get(Telemetry.THROTTLE, now), t.get(Telemetry.TIMING, now), t.wheelHp(now)}; String[] units = {"°F", "°F", "%", "°", "HP"};

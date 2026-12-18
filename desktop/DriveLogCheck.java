@@ -58,6 +58,19 @@ public final class DriveLogCheck {
             in.closeEntry();assert in.getNextEntry().getName().equals("Drive-Lab.html");in.closeEntry();assert in.getNextEntry().getName().endsWith("0001.csv");in.closeEntry();
             assert in.getNextEntry()==null;
         }
+        File empty=new File(dir,"Drive-9999999999999-58bb3c8c-84b5-42b2-bd2f-dac17d68cb24");
+        Files.createDirectory(empty.toPath());
+        File[] sessions=DriveLog.sessions(dir);
+        assert sessions[0].equals(empty);
+        assert java.util.Arrays.equals(DriveLog.exportable(sessions),new File[]{f});
+        ByteArrayOutputStream batch=new ByteArrayOutputStream();
+        DriveLog.zipAll(sessions,batch);
+        try(ZipInputStream in=new ZipInputStream(new ByteArrayInputStream(batch.toByteArray()))){
+            assert in.getNextEntry().getName().equals(f.getName()+".zip");
+            in.closeEntry();
+            assert in.getNextEntry()==null;
+        }
+        assert empty.isDirectory();
         Files.write(DriveLog.parts(f)[0].toPath(),"sample,123".getBytes("UTF-8"));
         report=DriveReport.generate(DriveLog.parts(f));
         assert report.contains("Partial session")&&report.contains("1 unreadable");

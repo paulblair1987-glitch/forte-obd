@@ -7,6 +7,9 @@ import android.os.SystemClock;
 
 /** Private, append-only session segments. Never prune another drive automatically. */
 final class DriveLog implements ScanLoop.Log {
+    static final String BUDGET_LABEL="1 GiB";
+    private static final long JOURNAL_BUDGET=1024L*1024*1024;
+    private static final long FREE_SPACE_FLOOR=64L*1024*1024;
     final String id=UUID.randomUUID().toString();
     final long start=SystemClock.elapsedRealtime();
     private final long epoch=System.currentTimeMillis();
@@ -40,18 +43,29 @@ final class DriveLog implements ScanLoop.Log {
         if(!rows.offer(event+","+(epoch+time-start)+","+time+","+dropped+",\""+detail.replace("\"","\"\"")+"\"\n"))dropped++;
         highWater=Math.max(highWater,rows.size());
     }
+    private synchronized void interruptRecording(String message){
+        error=message;
+        done=true;
+        dropped+=rows.size();
+        rows.clear();
+    }
+    private void storageLimit(BufferedWriter out)throws IOException{
+        interruptRecording("Storage limit. Export and manage logs.");
+        out.write("interrupted,"+System.currentTimeMillis()+","+SystemClock.elapsedRealtime()+","+dropped+",\"storage_limit\"\n");
+        out.flush();
+    }
     private void save(){
         try{
             if(!dir.mkdirs())throw new IOException();
-            if(dir.getUsableSpace()<67108864L||usage(dir.getParentFile())>=268435456L){
-                error="Storage limit. Export and manage logs.";return;
+            long remaining=JOURNAL_BUDGET-usage(dir.getParentFile());
+            if(dir.getUsableSpace()<FREE_SPACE_FLOOR||remaining<=0){
+                interruptRecording("Storage limit. Export and manage logs.");return;
             }
             int part=0;
-            long remaining=268435456L-usage(dir.getParentFile());
             do{
                 long size=0;
                 remaining-=512; // header, session id, and trailer
-                if(remaining<0){error="Storage limit. Export and manage logs.";return;}
+                if(remaining<0){interruptRecording("Storage limit. Export and manage logs.");return;}
                 try(BufferedWriter out=new BufferedWriter(new OutputStreamWriter(new FileOutputStream(
                     new File(dir,String.format(Locale.US,"%04d.csv",++part))),"UTF-8"))){
                     out.write("event,unix_ms,elapsed_realtime_ms,dropped,detail\n");
@@ -61,7 +75,7 @@ final class DriveLog implements ScanLoop.Log {
                         String line=rows.poll(300,TimeUnit.MILLISECONDS);
                         if(line!=null){
                             int bytes=line.getBytes("UTF-8").length;
-                            if(bytes>remaining){synchronized(this){dropped++;}error="Storage limit. Export and manage logs.";return;}
+                            if(bytes>remaining){synchronized(this){dropped++;}storageLimit(out);return;}
                             remaining-=bytes;
                             out.write(line);size+=bytes;
                         }
@@ -69,17 +83,21 @@ final class DriveLog implements ScanLoop.Log {
                         if(now-flush>=1000){
                             out.flush();flush=SystemClock.elapsedRealtime();
                             if(flush-now>=100)write("slow_flush",(flush-now)+";"+rows.size());
-                            if(dir.getUsableSpace()<67108864L){
-                                error="Storage limit. Export and manage logs.";return;
+                            if(dir.getUsableSpace()<FREE_SPACE_FLOOR){
+                                storageLimit(out);return;
                             }
                         }
-                        if(size>=4194304)break;
+                        // Keep the reserved trailer in the current segment when there is
+                        // insufficient budget to open another one.
+                        if(size>=4194304){
+                            if(remaining<512&&(!done||!rows.isEmpty())){storageLimit(out);return;}
+                            break;
+                        }
                     }
                     out.write((done&&rows.isEmpty()?"end":"segment")+","+System.currentTimeMillis()+","+SystemClock.elapsedRealtime()+","+dropped+",\n");
                 }
             }while(!done||!rows.isEmpty());
-        }catch(Exception ex){error="Drive log unavailable. Check storage.";}
-        finally{if(!error.isEmpty())synchronized(this){dropped+=rows.size();rows.clear();}}
+        }catch(Exception ex){interruptRecording("Drive log unavailable. Check storage.");}
     }
     static File[] sessions(File root){
         File[] dirs=root.listFiles(f->f.isDirectory()&&f.getName().matches("Drive-[0-9]+-[a-f0-9-]{36}"));
@@ -91,6 +109,11 @@ final class DriveLog implements ScanLoop.Log {
         File[] fs=dir.listFiles(f->f.getName().matches("[0-9]{4}\\.csv"));
         if(fs==null)return new File[0];
         Arrays.sort(fs);return fs;
+    }
+    static File[] exportable(File[] candidates){
+        ArrayList<File> saved=new ArrayList<>();
+        for(File candidate:candidates)if(parts(candidate).length>0)saved.add(candidate);
+        return saved.toArray(new File[0]);
     }
     static long usage(File root){
         long total=0;for(File d:sessions(root))for(File f:parts(d))total+=f.length();return total;
@@ -121,6 +144,7 @@ final class DriveLog implements ScanLoop.Log {
     }
     /** Stream one complete, independently readable ZIP per session. */
     static void zipAll(File[] sessions,OutputStream dest)throws IOException{
+        sessions=exportable(sessions);
         if(sessions.length==0)throw new IOException("No saved drives");
         try(ZipOutputStream wrapper=new ZipOutputStream(dest)){
             wrapper.setLevel(0);

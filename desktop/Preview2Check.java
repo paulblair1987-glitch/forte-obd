@@ -6,11 +6,12 @@ public final class Preview2Check {
     static void monitor(){
         for(String vehicle:new String[]{AutoStartPolicy.GT,AutoStartPolicy.OTHER,"",null}){
             for(int flags=0;flags<8;flags++){
-                boolean actual=AutoStartPolicy.allowDct(vehicle,(flags&1)!=0,(flags&2)!=0,(flags&4)!=0);
-                assert actual==(AutoStartPolicy.GT.equals(vehicle)&&flags==6);
+                boolean actual=AutoStartPolicy.allowDct(vehicle,(flags&2)!=0,
+                    (flags&1)==0?(flags&4)!=0:AutoStartPolicy.isLx((flags&4)!=0?"OBDLink LX":null));
+                assert actual==(AutoStartPolicy.GT.equals(vehicle)&&(flags&6)==6);
             }
         }
-        System.out.println("PASS 32 vehicle, manual start, DCT consent and request cases");
+        System.out.println("PASS 32 vehicle, manual/automatic start, DCT consent and request cases");
         for(String raw:new String[]{one+"\r"+two,two+"\n"+one,"0101\r41 01 00 04 00 00\r"+two+">"}){
             Obd.Monitor m=Obd.monitor(raw);
             assert m.status==0&&m.readiness.equals("MULTI");

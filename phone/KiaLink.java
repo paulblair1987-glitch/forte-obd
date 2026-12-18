@@ -57,12 +57,16 @@ public final class KiaLink extends BroadcastReceiver {
                 return;
             }
             BluetoothAdapter adapter=c.getSystemService(BluetoothManager.class).getAdapter();
-            if(adapter==null||!adapter.isEnabled()||!BluetoothAdapter.checkBluetoothAddress(scanner)
-                ||adapter.getRemoteDevice(scanner).getBondState()!=BluetoothDevice.BOND_BONDED){
+            if(adapter==null||!adapter.isEnabled()||!BluetoothAdapter.checkBluetoothAddress(scanner)){
+                note(c,"Check the saved LX pairing");return;
+            }
+            BluetoothDevice lx=adapter.getRemoteDevice(scanner);
+            if(lx.getBondState()!=BluetoothDevice.BOND_BONDED){
                 note(c,"Check the saved LX pairing");return;
             }
             Intent start=new Intent(c,RelayService.class).putExtra("radio",radio)
                 .putExtra("scanner",scanner).putExtra("auto",true).putExtra("source",source)
+                .putExtra("dct",AutoStartPolicy.isLx(lx.getName()))
                 .putExtra("tag",p.getInt("tag59",0)).putExtra("profile",p.getInt("profile",0)).putExtra("mask",p.getInt("mask",15))
                 .putExtra("group",p.getBoolean("group",true)).putExtra("motion",p.getBoolean("motion",false));
             if(c.startForegroundService(start)==null){blocked(c,"Could not open service");return;}

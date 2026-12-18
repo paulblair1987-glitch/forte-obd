@@ -128,7 +128,7 @@ final class DriveReport {
         int endpoints=0, missingReplies=0;
         int retries=0,flushes=0,slow=0,slowTcm=0,reviews=0,leaves=0,screen=0,peak=0,recovered=0,tcmRetries=0;
         Stats gears=new Stats();
-        boolean ended=false;
+        boolean ended=false, interrupted=false;
         String capture="Unknown";
         int ratio=1470;
         for(File f:files)try(BufferedReader in=new BufferedReader(new InputStreamReader(new FileInputStream(f),"UTF-8"))){
@@ -141,6 +141,14 @@ final class DriveReport {
                     String detail=fields[4].replace("\"","");
 
                     switch(fields[0]){
+                        case "app_version":{
+                            String prefix="GT Performance phone ";
+                            if(capture.equals("Unknown")&&detail.startsWith(prefix)){
+                                String version=detail.substring(prefix.length());
+                                if(version.matches("[0-9]{1,4}(\\.[0-9]{1,4}){2}"))capture=version;
+                            }
+                            break;
+                        }
                         case "config":{
                             String version=detail.split(";",2)[0];
                             if(version.matches("[0-9]{1,4}(\\.[0-9]{1,4}){2}"))capture=version;
@@ -182,17 +190,17 @@ final class DriveReport {
                         case "fallback":fallback++;break;
                         case "viewer":if(detail.equals("attached"))viewers++;else if(detail.equals("left"))leaves++;break;
                         case "end":ended=true;break;
+                        case "interrupted":interrupted=true;break;
                     }
                 }catch(RuntimeException bad){invalid++;}
             }
         }
         StringBuilder b=new StringBuilder("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>GT Performance</title>"+
             "<style>body{background:#0c1120;color:#edf6ff;font:16px system-ui;margin:6vw;max-width:900px}h1,th{color:#65e9eb}small{color:#ff789d}table{width:100%;border-collapse:collapse;text-align:right}td,th{padding:.65em .4em;border-bottom:1px solid #30384c}td:first-child,th:first-child{text-align:left}</style>"+
-            "<small>GT PERFORMANCE &nbsp; / &nbsp; REPORT 0.5.12 · DCT EXPERIMENTAL</small><h1>Drive review</h1>");
+            "<small>GT PERFORMANCE &nbsp; / &nbsp; DRIVE REPORT</small><h1>Drive review</h1>");
         b.append("<p>Phone build ").append(capture).append("</p>");
-        if(!"0.5.12".equals(capture)&&!"0.5.11".equals(capture))b.append("<p>Imported session. Event counts reflect recorded flags only. Earlier builds omitted screen and latency events.</p>");
-        b.append(ended?"Session closed":"Partial session").append(" · ").append(viewers).append(" radio joins · ").append(fallback)
-            .append(" group fallbacks · ").append(drops).append(" dropped rows · ").append(invalid).append(" unreadable rows");
+        b.append(ended?"Session closed":interrupted?"Recording interrupted · storage limit":"Partial session").append(" · ").append(viewers).append(" radio joins · ").append(fallback)
+            .append(" group fallbacks · ").append(ended||interrupted?"":"at least ").append(drops).append(" dropped rows · ").append(invalid).append(" unreadable rows");
         b.append("<h2>Connection quality and refresh</h2><p>RPM ").append(pid[12].rate()).append(" · MAP ").append(pid[11].rate())
             .append(" · Speed ").append(pid[13].rate()).append(" · DCT ").append(gears.rate())
             .append("</p><p>Measured λ ").append(pid[52].rate()).append(" · Target λ ").append(pid[68].rate())

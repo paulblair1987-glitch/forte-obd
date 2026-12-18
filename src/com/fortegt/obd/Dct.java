@@ -113,7 +113,15 @@ final class Dct {
     private long warmSince=-1;
     private int missing,startupMisses;
     private long staleSince=-1;
-    private void gap(){prior=null;peakCount=0;}
+    private final boolean automatic;
+    private long ignitionWaitSince=-1;
+    private long gearEvidenceAt=-1;
+    private int neutralCount,stoppedFirstCount;
+    private boolean entryConfirmed;
+    private void resetGearEvidence(){
+        gearEvidenceAt=-1;neutralCount=0;stoppedFirstCount=0;entryConfirmed=false;
+    }
+    private void gap(){prior=null;peakCount=0;resetGearEvidence();}
     private Sample prior;
     private int penalty;
     private long lastPeak=-1;
@@ -122,7 +130,10 @@ final class Dct {
     private int parkRetries;
     long due;
     Dct(Obd.Adapter wire,ScanLoop.Clock clock,ScanLoop.Log log,Telemetry data) {
-        this.wire=wire;this.clock=clock;this.log=log;this.data=data;
+        this(wire,clock,log,data,false);
+    }
+    Dct(Obd.Adapter wire,ScanLoop.Clock clock,ScanLoop.Log log,Telemetry data,boolean automatic) {
+        this.wire=wire;this.clock=clock;this.log=log;this.data=data;this.automatic=automatic;
         state("Parked check 0/3");
     }
     private void state(String text){
@@ -165,12 +176,37 @@ final class Dct {
             if(!ok("ATH0")||!normal)throw new IOException("DCT restore failed. End drive and reset LX.");
         }
     }
+    private boolean allowStationaryFirst(Sample s,long now){
+        Double speed=data.get(13,now),rpm=data.get(12,now);
+        if(gearEvidenceAt<0||s.time<=gearEvidenceAt||s.time-gearEvidenceAt>TTL)resetGearEvidence();
+        if(speed==null||data.age(13,now)>800||rpm==null||data.age(12,now)>800){
+            resetGearEvidence();
+            return !s.stationaryFirst();
+        }
+        gearEvidenceAt=s.time;
+        if(s.stationaryFirst()&&speed==0){
+            // The raw 1/1 pattern also occurs at startup without a known selector state.
+            // Require a continuous transition from observed P/N or from live first.
+            if(Math.abs(s.rpm-rpm)>150){resetGearEvidence();return false;}
+            if(stoppedFirstCount<2)stoppedFirstCount++;
+            neutralCount=0;
+            return entryConfirmed&&stoppedFirstCount>=2;
+        }
+        stoppedFirstCount=0;
+        if(s.current==0&&s.next==0&&s.raw[9]==0&&speed==0&&s.rpm>=400&&s.rpm<=1550&&Math.abs(s.rpm-rpm)<=150){
+            if(neutralCount<2)neutralCount++;
+            entryConfirmed=neutralCount>=2;
+        }else{
+            neutralCount=0;
+            entryConfirmed=s.current==1;
+        }
+        return true;
+    }
     private void record(Sample s){
         long now=clock.now();
-        Double speed=data.get(13,now);
-        if(s.stationaryFirst()&&(speed==null||speed==0||data.age(13,now)>800)){
+        if(!allowStationaryFirst(s,now)){
             data.dct=null;
-            gap();
+            prior=null;peakCount=0;
             state(READY);
             log.write("dct_stationary_first",s.csv());
             return;
@@ -214,6 +250,11 @@ final class Dct {
             if(now-warmSince>=120000){disable("high idle · restart when warm");return;}
             if(passes!=0)passes=0;
             state("Waiting for warm idle · stay in Park");due=now+800;return;
+        }
+        if(automatic&&passes==0&&speed==0&&rpm<450){
+            if(ignitionWaitSince<0)ignitionWaitSince=now;
+            if(now-ignitionWaitSince>=30000){disable("engine did not reach idle");return;}
+            state("Waiting for idle · stay in Park");due=now+500;return;
         }
         if(passes<3&&(speed!=0||rpm<450)){
             disable("park at idle before starting");return;
@@ -269,6 +310,7 @@ final class Dct {
             ++slowStreak;
             if(passes==3 && slowStreak<3 && queryMs<=400 && end-s.time<=550 && cost<=900){
                 record(s);
+                resetGearEvidence();
                 log.write("dct_accepted_late",s.time+";"+queryMs+";"+cost);
             }else{
                 log.write("dct_discard",s.csv()+";"+queryMs+";"+cost+";"+word(s.raw,32)+";"+word(s.raw,34));

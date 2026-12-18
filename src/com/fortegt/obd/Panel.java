@@ -4,7 +4,13 @@ import static com.fortegt.obd.NeonLayout.*;
 
 /** Fixed, bounded slots keep controls reachable on the Gen5W. */
 final class Panel {
-    static final String[] PAGES={"Cockpit","Tuner","Engine","Power","Health","Min / Max","My gauges","Temperatures","Fuel system","DCT Experimental","Fueling"};
+    static final int FACTORY_PAGE=11;
+    static final String[] PAGES={"Cockpit","Tuner","Engine","Power","Health","Min / Max","My gauges","Temperatures","Fuel system","DCT Experimental","Fueling","Factory signals"};
+    private static final int[] FACTORY_FIELDS={1,2,3,0,6,4};
+    private static final String[] FACTORY_LABELS={
+        "Steering angle (°)","Brake input (raw)","Accelerator input (raw)",
+        "Factory speed (km/h)","12 V charge (%)","Selector code (raw)"
+    };
     static final int[][] FIELDS={{},{12,0,52,14,6,7,17,69,13,68,35,15},
         {12,4,67,17,5,15,14,66,11,51,98,99},
         {12,0,13,256,98,99,257,258,5,15,14,17},
@@ -112,7 +118,22 @@ final class Panel {
         txt(d,"AFR = λ × "+Profiles.mix(1.,t.ratio)+"    /    SET FUEL ON PHONE BEFORE DRIVE",44,692,21,MUTED,true);
         right(d,Profiles.fueling(t.profile)?"REVIEW = λ OUTSIDE 0.70–1.20":"MODE   →   FUELING FOR BOTH CHANNELS",1870,692,21,accent,true);
     }
+    private void renderFactory(Draw d,Double[] signals,boolean demo,int accent){
+        for(int i=0;i<FACTORY_FIELDS.length;i++){
+            int x=42+i%3*618,y=178+i/3*239;
+            Double value=signals==null?null:signals[FACTORY_FIELDS[i]];
+            String display=value==null?"—":String.format(Locale.US,i==5?"%.0f":"%.1f",value);
+            d.rect(x,y,596,219,14,0xff171e32);
+            txt(d,FACTORY_LABELS[i],x+24,y+51,27,accent,true);
+            txt(d,display,x+24,y+157,76,value==null?MUTED:WHITE,true);
+        }
+        txt(d,demo?"SIMULATED FACTORY SIGNALS":"GEN5W   /   ENABLE FACTORY SIGNALS IN PARKED OPTIONS",44,695,21,MUTED,true);
+        right(d,"RAW INPUTS ARE UNCALIBRATED   /   SELECTOR 0 IS UNKNOWN",1872,695,21,MUTED,true);
+    }
     void render(Draw d,Telemetry t,long n,boolean demo,String status){
+        render(d,t,n,demo,status,null);
+    }
+    void render(Draw d,Telemetry t,long n,boolean demo,String status,Double[] factory){
         int accent=ACCENTS[palette];
         d.rect(482,19,181,70,10,0xff202338);
         center(d,"MODE",572,44,17,accent,true);
@@ -121,14 +142,16 @@ final class Panel {
         center(d,"PAGES",1198,62,24,accent,true);
         if(page!=prior){reset();prior=page;}
         if(page==0){
-            if(warning.isEmpty()&&t.peak(12)!=null)center(d,"MIN / MAX     RPM  "+Profiles.range(t,12)+"      MPH  "+Profiles.range(t,13)+"      PSI  "+Profiles.range(t,0),960,705,17,MUTED,true);
             if(!demo&&!warning.isEmpty()){d.rect(575,669,790,47,8,0xff482835);center(d,warning,970,702,24,AMBER,true);}
             return;
         }
         d.rect(0,105,1920,615,0,0xff0a0e1a);
         txt(d,String.format(Locale.US,"%02d   /   %s",page+1,PAGES[page].toUpperCase(Locale.US)),44,150,26,accent,true);
         if(!warning.isEmpty()&&!demo)center(d,warning,935,150,24,AMBER,true);
-        right(d,demo?"SIMULATION":page==5?"SESSION RANGE   /   HELD":status.startsWith("LIVE")?"CONNECTED   /   — UNAVAILABLE":"OFFLINE",1872,150,22,stateColor(status,demo),true);
+        String source=page==FACTORY_PAGE?(factory==null?"FACTORY FEED UNAVAILABLE":"FACTORY POLL   /   EXPERIMENTAL"):
+            page==5?"SESSION RANGE   /   HELD":status.startsWith("LIVE")?"CONNECTED   /   — UNAVAILABLE":"OFFLINE";
+        right(d,demo?"SIMULATION":source,1872,150,22,stateColor(status,demo),true);
+        if(page==FACTORY_PAGE){renderFactory(d,factory,demo,accent);return;}
         if(page==10){renderFuel(d,t,n,accent);return;}
         if(page==9){renderDct(d,t,n,demo,accent);return;}
         int[] fields=page==6?custom:FIELDS[page];

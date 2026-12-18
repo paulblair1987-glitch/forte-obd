@@ -55,7 +55,8 @@ public final class RenderPreview implements NeonLayout.Draw {
             double[] vals={.989,1,2056,3.2,-2.3,59,0,14.1};
             for(int j=0;j<extra.length;j++)t.put(extra[j],vals[j],now);
             NeonLayout.render(draw,t,now,"DEMO",true,style,"8:42 PM");
-            panel.render(draw,t,now,true,"DEMO");
+            Double[] factory=panel.page==Panel.FACTORY_PAGE?new Double[]{0.,-11.6,24.5,0.,0.,1.,64.}:null;
+            panel.render(draw,t,now,true,"DEMO",factory);
         }
         g.dispose();
         ImageIO.write(image,"png",new File(out));

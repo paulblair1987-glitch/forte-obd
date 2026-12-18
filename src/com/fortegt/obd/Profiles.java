@@ -17,7 +17,15 @@ final class Profiles {
         return String.format(Locale.US,ratio==0?"%.3f":"%.2f",ratio==0?lambda:lambda*ratio/100.);
     }
     static String range(Telemetry t,int p){
-        return t.peak(p)==null?"—":Profiles.value(p,t.minimum(p))+" – "+Profiles.value(p,t.peak(p));
+        synchronized(t){
+            Double max=t.peak(p);
+            return max==null?"—":Profiles.value(p,t.minimum(p))+" – "+Profiles.value(p,max);
+        }
+    }
+    static String labelledRange(Telemetry t,int p){
+        synchronized(t){
+            return "MIN "+value(p,t.minimum(p))+"   MAX "+value(p,t.peak(p));
+        }
     }
     static String note(String s){
         s=s.replaceAll("[^a-zA-Z0-9 ._+/#()-]"," ").trim();

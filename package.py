@@ -6,14 +6,14 @@ import subprocess
 import sys
 from zipfile import ZIP_DEFLATED, ZipFile
 
-PACKAGE = 'com.fortegt.obd-0.5.13.zip'
+PACKAGE = 'com.fortegt.obd-0.5.19.zip'
 INNER = '''[nemesis]
 version=1.1
 id=com.fortegt.obd
 name=GT Performance
 type=application
-package-version=0.5.13
-short-desc=GT Performance 0.5.13
+package-version=0.5.19
+short-desc=GT Performance 0.5.19
 os=any
 models=any
 
@@ -30,7 +30,7 @@ type=list
 [package.0]
 path=packages/{PACKAGE}
 name=GT Performance
-short-desc=GT Performance 0.5.13
+short-desc=GT Performance 0.5.19
 '''
 
 def check_version(manifest):
@@ -50,9 +50,9 @@ def package(apk):
         raise SystemExit('Set ANDROID_HOME to verify the signed APK version.')
     aapt = Path(sdk) / 'build-tools' / '36.0.0' / ('aapt2.exe' if os.name == 'nt' else 'aapt2')
     metadata = subprocess.check_output([str(aapt), 'dump', 'badging', str(apk)], text=True, encoding='utf-8')
-    expected = "package: name='com.fortegt.obd' versionCode='29' versionName='0.5.13'"
+    expected = "package: name='com.fortegt.obd' versionCode='34' versionName='0.5.19'"
     if not metadata.startswith(expected):
-        raise SystemExit('Expected com.fortegt.obd version 0.5.13 (versionCode 29).')
+        raise SystemExit('Expected com.fortegt.obd version 0.5.19 (versionCode 34).')
     nested=BytesIO()
     with ZipFile(nested,'w',ZIP_DEFLATED) as z:
         z.writestr('NEMESIS.data',INNER); z.write(apk,'app/Forte-OBD.apk')

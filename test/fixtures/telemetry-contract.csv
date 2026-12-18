@@ -1,0 +1,9 @@
+time_ms,speed_event,speed_mph,expected_mph,expected_age_ms
+0,sample,0,0,0
+500,hold,,0,500
+1500,hold,,0,1500
+1501,hold,,,
+1600,sample,12.5,12.5,0
+1800,missing,,,
+1900,hold,,,
+2000,sample,0,0,0

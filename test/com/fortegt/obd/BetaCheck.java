@@ -85,6 +85,23 @@ public final class BetaCheck {
         Telemetry t=Telemetry.demo(now);Alerts a=new Alerts();a.limit[0]=190;
         assert a.update(t,now).isEmpty();assert a.update(t,now+3100).isEmpty();t.put(5,195.,now+3200);assert !a.update(t,now+3200).isEmpty();assert a.update(t,now+14000).isEmpty();
         assert t.peak(12)!=null;t.resetPeaks();assert t.peak(12)==null;
+        Telemetry range=new Telemetry();
+        boolean[] rangeSupport=new boolean[256];
+        rangeSupport[Telemetry.SPEED]=rangeSupport[Telemetry.BARO]=rangeSupport[Telemetry.MAP]=true;
+        range.configure(rangeSupport,"test");
+        assert Profiles.range(range,Telemetry.SPEED).equals("—");
+        range.put(Telemetry.SPEED,0.,now);
+        range.put(Telemetry.SPEED,40.,now+1);
+        range.put(Telemetry.MAP,70.,now+1);
+        assert Profiles.range(range,0).equals("—");
+        range.put(Telemetry.BARO,100.,now+2);
+        assert range.minimum(0)==-30.&&range.peak(0)==-30.;
+        range.put(Telemetry.MAP,130.,now+3);
+        assert range.minimum(Telemetry.SPEED)==0.&&range.peak(Telemetry.SPEED)==40.;
+        assert range.minimum(0)<0.&&range.peak(0)>0.;
+        assert range.get(Telemetry.SPEED,now+60000)==null&&!Profiles.range(range,Telemetry.SPEED).equals("—");
+        range.resetPeaks();
+        assert Profiles.range(range,Telemetry.SPEED).equals("—")&&Profiles.range(range,0).equals("—");
         System.out.println("PASS profiles, hot switching, sparse V3, 1041 ms fallback/recovery, limits, peaks and extras");
     }
 }

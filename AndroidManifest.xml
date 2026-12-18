@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.fortegt.obd" android:versionCode="29" android:versionName="0.5.13">
+    package="com.fortegt.obd" android:versionCode="34" android:versionName="0.5.19">
     <uses-sdk android:minSdkVersion="19" android:targetSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="19" />
     <!-- 0.4.5: read which screen is in front during the parked tests F and G. API 19 and 20 only. -->

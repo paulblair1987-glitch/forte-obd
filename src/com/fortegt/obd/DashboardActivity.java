@@ -538,7 +538,7 @@ public final class DashboardActivity extends Activity {
             else {
                 Telemetry view=demo?Telemetry.demo(now):data;
                 NeonLayout.render(this,view,now,status,demo,style,radioTime(),quickLabel());
-                board.render(this,view,now,demo,status);
+                board.render(this,view,now,demo,status,board.page==Panel.FACTORY_PAGE?factory.dashboardValues(now):null);
                 if(recording())NeonLayout.txt(this,"● REC  "+PerformanceLog.duration(now-recorder.start),956,101,15,NeonLayout.RED,true);
             }
             if(night())c.drawColor(0x44000000);
@@ -552,7 +552,8 @@ public final class DashboardActivity extends Activity {
                 }
                 previousDraw=now;
                 if(foreground)postInvalidateDelayed(65);
-            }}
+            }else if(foreground&&!logger&&!demo&&board.page==Panel.FACTORY_PAGE)postInvalidateDelayed(250);
+        }
         public void rect(float x,float y,float w,float h,float r,int color){p.setColor(color);p.setStyle(Paint.Style.FILL);canvas.drawRoundRect(new RectF(x,y,x+w,y+h),r,r,p);}
         private final AndroidBadge gt=new AndroidBadge();
         public void badge(float x,float y,float width){gt.draw(canvas,x,y,width);}
@@ -601,7 +602,7 @@ public final class DashboardActivity extends Activity {
     private void showSetup(){setup=true;logger=false;dash=null;LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(12),dp(8),dp(12),dp(8));root.setBackgroundColor(NeonLayout.BG);
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(label("GT PERFORMANCE  0.5.13  /  SETUP & DIAGNOSTICS",20,NeonLayout.CYAN),
+        top.addView(label("GT PERFORMANCE  0.5.19  /  SETUP & DIAGNOSTICS",20,NeonLayout.CYAN),
                 new LinearLayout.LayoutParams(0, -2, 1));
         setupClock = label(radioTime(),20,NeonLayout.WHITE);
         setupClock.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
@@ -1055,7 +1056,7 @@ public final class DashboardActivity extends Activity {
         attempt = current;
         current.row("selected_test",mode.label);
         current.row("selected_device",BluetoothAttempt.family(d) + " / " + describeDevice(d));
-        current.row("app_version","GT Performance radio 0.5.13");
+        current.row("app_version","GT Performance radio 0.5.19");
         android.os.PowerManager power=(android.os.PowerManager)getSystemService(POWER_SERVICE);
         if(power!=null)current.row("screen",power.isScreenOn()?"on":"off");
         current.row("environment","Android " + Build.VERSION.RELEASE + " / API " + Build.VERSION.SDK_INT

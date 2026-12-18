@@ -71,6 +71,11 @@ final class FactoryProbe {
         }else if(!enable&&task!=null){generation++;task.cancel(false);task=null;frame=null;}
     }
     void close(){set(false,null);worker.shutdownNow();}
+    Double[] dashboardValues(long now){
+        Frame sample=frame;
+        if(task==null||sample==null||now<sample.at||now-sample.at>1000)return null;
+        return sample.v;
+    }
     String describe(long now){
         if(task==null)return "Factory discovery is off.";
         Frame f=frame;

@@ -3,8 +3,11 @@ package com.fortegt.obd;
 /** Decisions are made only for events from the selected, bonded radio. */
 final class AutoStartPolicy {
     static final String GT="forte_gt", OTHER="standard_obd";
-    static boolean allowDct(String vehicle,boolean automatic,boolean confirmed,boolean requested){
-        return GT.equals(vehicle) && !automatic && confirmed && requested;
+    static boolean allowDct(String vehicle,boolean confirmed,boolean requested){
+        return GT.equals(vehicle) && confirmed && requested;
+    }
+    static boolean isLx(String name){
+        return name!=null&&name.toUpperCase(java.util.Locale.US).contains("OBDLINK LX");
     }
     static int attempts(boolean automatic){return automatic?4:3;}
     static int delay(int retry){return retry==1?750:retry==2?1600:3200;}

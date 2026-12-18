@@ -89,7 +89,10 @@ final class ScanLoop {
         return true;
     }
     void startDct(boolean optimize)throws IOException{
-        transmission=new Dct(wire,clock,log,data);
+        startDct(optimize,false);
+    }
+    void startDct(boolean optimize,boolean automatic)throws IOException{
+        transmission=new Dct(wire,clock,log,data,automatic);
         // The LX short probe returned partial ISO-TP frames in all three recorded starts.
         stream.extended=true;
         transmission.poll();

@@ -12,7 +12,7 @@ final class DriveMetrics {
     private final Double[] high=new Double[256];
     private Double peak,power;
     private int invalid,motion,joins,drops,falls,rows;
-    private boolean closed;
+    private boolean closed, interrupted;
     private long pending=-1,first=-1,end,lastSpeed=-1;
     private double miles,previous;
     private int ratio=1470;
@@ -102,6 +102,7 @@ final class DriveMetrics {
             case "viewer":if(f[0].equals("attached"))joins++;break;
             case "fallback":falls++;break;
             case "end":closed=true;break;
+            case "interrupted":interrupted=true;break;
             
             case "readiness":readiness=f[0].matches("[0-9A-F]{8}|MULTI|CONFLICT")?f[0]:"";break;
             case "sample":
@@ -124,15 +125,16 @@ final class DriveMetrics {
     private static String dec(Double n){return n==null?"—":String.format(Locale.US,"%.2f",n);}
     private String avg(int p){return count[p]==0?"—":dec(sums[p]/count[p]);}
     String summary(){
-        return tag+(note.isEmpty()?"":" / "+note)+"   ·   AFR ref "+Profiles.mix(1.,ratio)+"   ·   "+(closed?"Closed":"Partial")+"   ·   "+(first<0?0:(end-first)/1000)+" s   ·   "+(lastSpeed<0?"—":dec(miles))+" mi est.\n"+
+        return tag+(note.isEmpty()?"":" / "+note)+"   ·   AFR ref "+Profiles.mix(1.,ratio)+"   ·   "+(closed?"Closed":interrupted?"Interrupted · storage limit":"Partial")+"   ·   "+(first<0?0:(end-first)/1000)+" s   ·   "+(lastSpeed<0?"—":dec(miles))+" mi est.\n"+
         (modes.isEmpty()?"Legacy / no profile":modes.toString())+"\nPeak RPM "+dec(high[12])+"   ·   MPH "+dec(high[13])+
         "\nPeak ECU boost "+dec(peak)+" psi   ·   Phone HP est. "+dec(power)+
         "\nMean STFT / LTFT   "+avg(6)+" / "+avg(7)+" %\nMean measured lambda   "+avg(52)+
         "\nMean coolant / intake   "+avg(5)+" / "+avg(15)+" °F\nLatest MIL / count   "+Profiles.mil(v[1])+
         (readiness.isEmpty()?"":"   ·   01 "+readiness+"\n"+Profiles.readiness(readiness))+
         "\nRPM rows "+rows+"   ·   Motion "+motion +motionSummary()+
-        "\nRadio joins "+joins+"   ·   Fallbacks "+falls+"\nDropped "+drops+"   ·   Unreadable "+invalid;
+        "\nRadio joins "+joins+"   ·   Fallbacks "+falls+"\nDropped "+dropCount()+"   ·   Unreadable "+invalid;
     }
+    private String dropCount(){return (closed||interrupted?"":"at least ")+drops;}
     /** Deliberate allowlist. No notes, tags, dates, coordinates or raw records. */
     String shareOverview(){
         long duration=first<0?0:Math.max(0,(end-first)/1000);
@@ -141,7 +143,16 @@ final class DriveMetrics {
             "Peak OBD speed: "+dec(high[13])+" mph\n"+
             "Peak ECU boost estimate: "+dec(peak)+" psi\n"+
             "Mean measured lambda: "+avg(52)+"\n"+
-            "RPM snapshots: "+rows+" · Dropped journal entries: "+drops;
+            "RPM snapshots: "+rows+" · Dropped journal entries: "+dropCount();
+    }
+    Map<String,Double> leaderboardPeaks(){
+        Map<String,Double> result=new LinkedHashMap<>();
+        if(!closed||interrupted)return result;
+        if(high[13]!=null&&high[13]>=1&&high[13]<=150)result.put("topSpeed",high[13]);
+        if(peak!=null&&peak>=0.1&&peak<=60)result.put("boost",peak);
+        if(high[12]!=null&&high[12]>=1&&high[12]<=12000)result.put("rpm",high[12]);
+        if(power!=null&&power>=1&&power<=1800)result.put("engineHp",power);
+        return result;
     }
     static DriveMetrics analyze(File[] parts,Writer out)throws IOException{
         DriveMetrics m=new DriveMetrics(out);

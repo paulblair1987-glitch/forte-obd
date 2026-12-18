@@ -125,7 +125,14 @@ final class Telemetry {
         if(recent[pid]==null)recent[pid]=new long[96];recent[pid][counts[pid]%96]=now;
         if(low[pid]==null||value<low[pid])low[pid]=value;
         if(peak[pid]==null||value>peak[pid])peak[pid]=value;
-        if(pid==MAP){Double b=boost(now);if(b!=null&&(bottomBoost==null||b<bottomBoost))bottomBoost=b;if(b!=null&&(topBoost==null||b>topBoost))topBoost=b;} if(counts[pid]++==0)first[pid]=now; last[pid]=now;
+        if(pid==MAP||pid==BARO){
+            Double b=boost(now);
+            if(b!=null){
+                if(bottomBoost==null||b<bottomBoost)bottomBoost=b;
+                if(topBoost==null||b>topBoost)topBoost=b;
+            }
+        }
+        if(counts[pid]++==0)first[pid]=now; last[pid]=now;
         if(pid==SPEED){speeds.add(new double[]{now,value});while(!speeds.isEmpty()&&now-speeds.peek()[0]>3500)speeds.remove();}
     }
     synchronized Double get(int pid,long now){return support[pid]&&values[pid]!=null&&now>=times[pid]&&now-times[pid]<=Profiles.ttl(pid)?values[pid]:null;}
