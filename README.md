@@ -2,6 +2,12 @@
 
 GT Performance is an independent, read-only dashboard and drive logger for the Kia Forte GT. The Android phone app reads an OBDLink LX over Bluetooth, records the drive, and relays live readings to the GT Performance app on a compatible Gen5W radio running NEMESIS. The dashboard includes RPM, boost, speed, fueling, and optional 7-DCT telemetry on the tested configuration.
 
+## iPhone 0.2.0 test build
+
+[Download the test IPA](https://github.com/paulblair1987-glitch/forte-obd/releases/download/ios-v0.2.0-test/GT-Performance-iOS-0.2.0-AltStore.ipa) · [Installation with screenshots](https://whiskey6.xyz/gt-performance/setup/#iphone) · [Release notes](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/ios-v0.2.0-test)
+
+Requires iOS 16 or later and AltStore Classic on the iPhone, with AltServer on a Windows PC or Mac. Try the demo without an adapter. The base Veepeak OBDCheck BLE and OBDLink CX are experimental profiles awaiting real iPhone testing. This phone-only build includes Performance, Fueling and Custom modes, CSV and diagnostic ZIP export, and drive comparison. Live 7-DCT and Kia display support remain Android-only. The iPhone app is built separately from this Android source tree.
+
 ## Android 0.5.19 beta
 
 - [Quick setup and first test](START-HERE.md)
@@ -9,7 +15,7 @@ GT Performance is an independent, read-only dashboard and drive logger for the K
 - [GitHub release and downloads](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/v0.5.19)
 - [Whiskey Six downloads and leaderboard](https://whiskey6.xyz/gt-performance/)
 
-The first test configuration is a 2023 Forte GT, OBDLink LX, Android 12 or newer, and Gen5W with NEMESIS. Beta signup is open to everyone. Different setups are welcome in feedback, and hardware support is confirmed through testing. The iPhone 0.1.4 AltStore preview is available for first-hardware testing with the OBDLink CX.
+The first test configuration is a 2023 Forte GT, OBDLink LX, Android 12 or newer, and Gen5W with NEMESIS. Beta signup is open to everyone. Different setups are welcome in feedback, and hardware support is confirmed through testing.
 
 Leave experimental 7-DCT monitoring and factory signals off for the first engine-only test. Use **Share latest run on Whiskey Six** after saving a drive to review peak telemetry in the browser. Published leaderboard results require a closed-course run. Raw logs stay on the device during leaderboard sharing.
 
