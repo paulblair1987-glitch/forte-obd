@@ -2,11 +2,11 @@
 
 GT Performance is an independent, read-only dashboard and drive logger for the Kia Forte GT. The Android phone app reads an OBDLink LX over Bluetooth, records the drive, and relays live readings to the GT Performance app on a compatible Gen5W radio running NEMESIS. The dashboard includes RPM, boost, speed, fueling, and optional 7-DCT telemetry on the tested configuration.
 
-## iPhone 0.2.0 test build
+## iPhone 0.3.0 test build
 
-[Download the test IPA](https://github.com/paulblair1987-glitch/forte-obd/releases/download/ios-v0.2.0-test/GT-Performance-iOS-0.2.0-AltStore.ipa) · [Installation with screenshots](https://whiskey6.xyz/gt-performance/setup/#iphone) · [Release notes](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/ios-v0.2.0-test)
+[Download the test IPA](https://github.com/paulblair1987-glitch/forte-obd/releases/download/ios-v0.3.0-test/GT-Performance-iOS-0.3.0-AltStore.ipa) · [Installation with screenshots](https://whiskey6.xyz/gt-performance/setup/#iphone) · [Release notes](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/ios-v0.3.0-test)
 
-Requires iOS 16 or later and AltStore Classic on the iPhone, with AltServer on a Windows PC or Mac. Try the demo without an adapter. The base Veepeak OBDCheck BLE and OBDLink CX are experimental profiles awaiting real iPhone testing. This phone-only build includes Performance, Fueling and Custom modes, CSV and diagnostic ZIP export, and drive comparison. Live 7-DCT and Kia display support remain Android-only. The iPhone app is built separately from this Android source tree.
+Build 10 requires iOS 16 or later and AltStore Classic with AltServer on a Windows PC or Mac. Try Demo mode without an adapter. Filter gauges, record a session, replay two signals together and export a CSV or diagnostic ZIP. The base Veepeak OBDCheck BLE and OBDLink CX are experimental. Physical iPhone installation and live connections still need testing. This is a phone-only app built separately from the Android source tree. Kia radio relay and 7-DCT monitoring remain Android-only.
 
 ## Android 0.6.1 beta
 

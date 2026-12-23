@@ -1,3 +1,27 @@
+## GT Performance for iPhone 0.3.0 · Build 10 · Hardware test
+
+[Download the AltStore IPA](https://whiskey6.xyz/gt-performance/downloads/ios-0.3.0-test/GT-Performance-iOS-0.3.0-AltStore.ipa) · [Installation with screenshots](https://whiskey6.xyz/gt-performance/setup/#iphone) · [Send beta feedback](https://whiskey6.xyz/gt-performance/feedback/)
+
+Use iOS 16 or later and AltStore Classic with AltServer on a Windows PC or Mac. This IPA is for testing on an iPhone through AltStore. The GitHub source archives contain the Android reference project. Choose the IPA under Assets for iPhone.
+
+### Changes since 0.2.0
+
+- Filter additional gauges with All, Turbo, Fuel or Health. The filter changes what you see. Your recording mode determines which readings the app requests.
+- Choose a saved session in **Drive history and replay**, then tap **Explore drive graphs**. Pick two signals, drag the time slider or press **Play** at 0.25× to 10×. Each graph has its own scale. Missing values and gaps longer than 1.5 seconds break the line.
+- Foreground reconnect attempts are limited to two. Stable RPM readings for 30 seconds restore the retry allowance. A disconnect ends the recording. Start a new drive after reconnecting.
+
+### Try the demo first
+
+1. Export important drives before updating. Keep the existing installation. Save **GT-Performance-iOS-0.3.0-AltStore.ipa** to Files. In **AltStore Classic → My Apps → +**, choose the IPA. Confirm **0.3.0** beside the GT Performance logo.
+2. Choose **Performance → Try demo → Start drive**. Wait 20 seconds, then tap **End drive**. Open **Explore drive graphs**, play the session and try the time slider.
+3. Return to the saved session, tap **Prepare diagnostic ZIP** and save the file. Try **Export latest CSV** too.
+
+### Live test
+
+All 24 Swift tests and simulator checks passed. Installation on a physical iPhone and live Bluetooth behavior still need testing. No purchase is needed for the demo. If you already own the base **Veepeak OBDCheck BLE** or **OBDLink CX**, try the parked test in the installation guide. Check live RPM, a one-minute recording, reconnect, a second recording and export. Send your iPhone model, iOS version, adapter model and any errors. Review files for personal data before sharing.
+
+This build is phone-only. Kia radio relay, 7-DCT monitoring and the Android LX setup are unavailable on iPhone. The Android and Gen5W public beta remains at 0.6.1.
+
 ## GT Performance 0.6.1 Android and Kia Gen5W beta
 
 [Installation with pictures](https://whiskey6.xyz/gt-performance/setup/) · [Whiskey Six downloads](https://whiskey6.xyz/gt-performance/)
