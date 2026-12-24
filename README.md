@@ -2,21 +2,21 @@
 
 GT Performance is an independent, read-only dashboard and drive logger for the Kia Forte GT. The Android phone app reads an OBDLink LX over Bluetooth, records the drive, and relays live readings to the GT Performance app on a compatible Gen5W radio running NEMESIS. The dashboard includes RPM, boost, speed, fueling, and optional 7-DCT telemetry on the tested configuration.
 
-## iPhone 0.3.0 test build
+## iPhone 0.4.1 test build
 
-[Download the test IPA](https://github.com/paulblair1987-glitch/forte-obd/releases/download/ios-v0.3.0-test/GT-Performance-iOS-0.3.0-AltStore.ipa) · [Installation with screenshots](https://whiskey6.xyz/gt-performance/setup/#iphone) · [Release notes](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/ios-v0.3.0-test)
+[Download the test IPA](https://github.com/paulblair1987-glitch/forte-obd/releases/download/ios-v0.4.1-test/GT-Performance-iOS-0.4.1-AltStore.ipa) · [Installation with screenshots](https://whiskey6.xyz/gt-performance/setup/#iphone) · [Release notes](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/ios-v0.4.1-test)
 
-Build 10 requires iOS 16 or later and AltStore Classic with AltServer on a Windows PC or Mac. Try Demo mode without an adapter. Filter gauges, record a session, replay two signals together and export a CSV or diagnostic ZIP. The base Veepeak OBDCheck BLE and OBDLink CX are experimental. Physical iPhone installation and live connections still need testing. This is a phone-only app built separately from the Android source tree. Kia radio relay and 7-DCT monitoring remain Android-only.
+Build 12 requires iOS 16 or later and AltStore Classic with AltServer on a Windows PC or Mac. Try Demo mode without an adapter. Design a dashboard, record a session, review a saved drive and export a CSV or diagnostic ZIP. The base Veepeak OBDCheck BLE and OBDLink CX are experimental. Physical iPhone installation and live connections still need testing. This is a phone-only app built separately from the Android source tree. Kia radio relay and 7-DCT monitoring remain Android-only.
 
-## Android 0.6.1 beta
+## Android 0.7.0 beta
 
-[Android phone APK](https://github.com/paulblair1987-glitch/forte-obd/releases/download/v0.6.1/GT-Performance-Phone-0.6.1.apk) · [Kia radio USB ZIP](https://github.com/paulblair1987-glitch/forte-obd/releases/download/v0.6.1/GT-Performance-Radio-0.6.1-NEMESIS-USB.zip) · [Installation guide](https://whiskey6.xyz/gt-performance/setup/)
+[Android phone APK](https://github.com/paulblair1987-glitch/forte-obd/releases/download/v0.7.0/GT-Performance-Phone-0.7.0.apk) · [Kia radio USB ZIP](https://github.com/paulblair1987-glitch/forte-obd/releases/download/v0.7.0/GT-Performance-Radio-0.7.0-NEMESIS-USB.zip) · [Installation guide](https://whiskey6.xyz/gt-performance/setup/)
 
-Use the attached installers for 0.6.1. The repository source is an earlier public reference snapshot.
+Use the attached installers for 0.7.0. The repository source is an earlier public reference snapshot.
 
 - [Quick setup and first test](START-HERE.md)
 - [Bug-report template](BUG-REPORT.md)
-- [GitHub release and downloads](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/v0.6.1)
+- [GitHub release and downloads](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/v0.7.0)
 - [Whiskey Six downloads and leaderboard](https://whiskey6.xyz/gt-performance/)
 
 The first test configuration is a 2023 Forte GT, OBDLink LX, Android 12 or newer, and Gen5W with NEMESIS. Beta signup is open to everyone. Different setups are welcome in feedback, and hardware support is confirmed through testing.

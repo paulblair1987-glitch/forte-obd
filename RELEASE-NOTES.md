@@ -1,3 +1,29 @@
+## GT Performance for iPhone 0.4.1 · Build 12 · Hardware test
+
+[Install with screenshots](https://whiskey6.xyz/gt-performance/setup/#iphone) · [IPA checksum](https://whiskey6.xyz/gt-performance/downloads/ios-0.4.1-test/SHA256SUMS.txt) · [Private feedback](https://whiskey6.xyz/gt-performance/feedback/)
+
+Requires iOS 16 or later, AltStore Classic and AltServer on a Windows PC or Mac. This is an experimental, phone-only build. No radio modification is required. Kia relay and 7-DCT data remain Android-only.
+
+- The simulator and 35 automated tests passed. Physical installation, live RPM and reconnect still need verification. Try the demo first. Please use hardware you already have.
+- New since 0.3.0: Dashboard Studio, a live custom view, saved-drive Track Mode, more recording choices and clearer interruption reports. Slow links prioritize RPM and speed. Dashes indicate missing or expired data. FUEL CUT is an estimate.
+- 0.4.1 adds connection diagnostics, manual confirmation for some Veepeak names, polling adjustments and improved gauge layout on smaller screens.
+- Export existing drives first. Save the IPA to Files. With AltServer reachable, choose AltStore Classic → My Apps → + and select the IPA. Try demo → Start drive → End drive → Export latest CSV. End demo before connecting.
+- Stay parked outdoors. Select the base Veepeak OBDCheck BLE or OBDLink CX. Turn on Capture connection diagnostics before Connect scanner. If RPM fails, save Share connection report or a screenshot before disabling capture. Skip BLE+, LX and unknown devices.
+- With live idle RPM, record 60 seconds, end and save the CSV and diagnostic ZIP. Disconnect, reconnect once and repeat for 20 seconds. Keep the app visible and unlocked. Interruptions end a segment. Start a fresh recording after reconnect.
+- Review files and send privately. Include iPhone, iOS, car, exact adapter, RPM and reconnect result. Omit identifiers and account details. Never submit a demo or parked test to the public leaderboard.
+
+## GT Performance 0.7.0 · Android phone and Kia Gen5W beta
+
+[Installation with pictures](https://whiskey6.xyz/gt-performance/setup/#android) · [Checksums](https://whiskey6.xyz/gt-performance/downloads/0.7.0/SHA256SUMS.txt)
+
+- Android 12+ phone (36) with OBDLink LX. The optional Kia display (47) requires a compatible Gen5W radio with NEMESIS already installed. The radio ZIP contains the GT app only.
+- Export and check your logs first. Install the phone APK over the previous public beta. Extract the entire radio ZIP to a dedicated USB, then install from NEMESIS Manager while parked. Stop if you see a signature conflict. Keep the existing app and data.
+- Drive history distinguishes interrupted sessions and shows missing data. FUEL CUT needs corroborating signals and can still be unavailable. It is an estimate.
+- Design a dashboard while parked. Preview the reduced twelve-slot Kia layout before sending. Review completed recordings in Track Mode. Timing is for closed courses only.
+- Replay, package and offline checks passed. An engineering build streamed engine data in a Forte GT. Please check first connection, reconnect and both exports. If the radio waits for the phone, confirm phone readiness before tapping RELAY. Send issues and reviewed logs [privately](https://whiskey6.xyz/gt-performance/feedback/).
+
+GT Performance is independent of Kia, NEMESIS and the scanner vendors.
+
 ## GT Performance for iPhone 0.3.0 · Build 10 · Hardware test
 
 [Download the AltStore IPA](https://whiskey6.xyz/gt-performance/downloads/ios-0.3.0-test/GT-Performance-iOS-0.3.0-AltStore.ipa) · [Installation with screenshots](https://whiskey6.xyz/gt-performance/setup/#iphone) · [Send beta feedback](https://whiskey6.xyz/gt-performance/feedback/)
