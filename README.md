@@ -2,6 +2,12 @@
 
 GT Performance is an independent, read-only dashboard and drive logger for the Kia Forte GT. The Android phone app reads an OBDLink LX over Bluetooth, records the drive, and relays live readings to the GT Performance app on a compatible Gen5W radio running NEMESIS. The dashboard includes RPM, boost, speed, fueling, and optional 7-DCT telemetry on the tested configuration.
 
+## GT Performance Lab 0.5.0 public beta
+
+[Open Lab](https://whiskey6.xyz/gt-performance/lab/) · [Offline ZIP](https://github.com/paulblair1987-glitch/forte-obd/releases/download/lab-v0.5.0/GT-Performance-Lab-0.5.0.zip) · [Guide](https://whiskey6.xyz/gt-performance/lab/README.md) · [Release notes and checksums](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/lab-v0.5.0)
+
+Try the demo or open a single Android drive ZIP or iPhone Telemetry.csv. Compare two drives, inspect recording gaps, review supported DCT shifts and export a local summary. For offline use, extract the ZIP and open **index.html** in Chrome or Edge. Lab keeps recordings in your browser. Public Track Lab rankings are separate. Use timing only on a closed course.
+
 ## iPhone 0.4.1 test build
 
 [Download the test IPA](https://github.com/paulblair1987-glitch/forte-obd/releases/download/ios-v0.4.1-test/GT-Performance-iOS-0.4.1-AltStore.ipa) · [Installation with screenshots](https://whiskey6.xyz/gt-performance/setup/#iphone) · [Release notes](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/ios-v0.4.1-test)
