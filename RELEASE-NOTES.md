@@ -1,3 +1,11 @@
+## iPhone 0.5.1 test and Gen5W radio 0.7.2 beta
+
+[Installation guide](https://whiskey6.xyz/gt-performance/setup/#ios-kia) · [iPhone 0.5.1](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/ios-v0.5.1-test) · [Radio 0.7.2](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/v0.7.2)
+
+Try the optional foreground Wi-Fi display on a compatible Gen5W with NEMESIS. Check changing demo RPM on the radio before connecting your scanner. The iPhone adds a shareable connection report, startup handling, interrupted-file cleanup and replay expiry corrections. The radio retains session ranges through brief Wi-Fi gaps and uses the phone’s fuel ratio and time-limited fuel-cut estimate. The Android phone stays at 0.7.0. Physical iPhone-to-radio and wireless CarPlay coexistence tests remain open.
+
+## Earlier releases
+
 ## GT Performance for iPhone 0.4.1 · Build 12 · Hardware test
 
 [Install with screenshots](https://whiskey6.xyz/gt-performance/setup/#iphone) · [IPA checksum](https://whiskey6.xyz/gt-performance/downloads/ios-0.4.1-test/SHA256SUMS.txt) · [Private feedback](https://whiskey6.xyz/gt-performance/feedback/)

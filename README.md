@@ -8,17 +8,17 @@ GT Performance is an independent, read-only dashboard and drive logger for the K
 
 Try the demo or open a single Android drive ZIP or iPhone Telemetry.csv. Compare two drives, inspect recording gaps, review supported DCT shifts and export a local summary. For offline use, extract the ZIP and open **index.html** in Chrome or Edge. Lab keeps recordings in your browser. Public Track Lab rankings are separate. Use timing only on a closed course.
 
-## iPhone 0.4.1 test build
+## iPhone 0.5.1 test build
 
-[Download the test IPA](https://github.com/paulblair1987-glitch/forte-obd/releases/download/ios-v0.4.1-test/GT-Performance-iOS-0.4.1-AltStore.ipa) · [Installation with screenshots](https://whiskey6.xyz/gt-performance/setup/#iphone) · [Release notes](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/ios-v0.4.1-test)
+[Download the test IPA](https://github.com/paulblair1987-glitch/forte-obd/releases/download/ios-v0.5.1-test/GT-Performance-iOS-0.5.1-AltStore.ipa) · [Installation with screenshots](https://whiskey6.xyz/gt-performance/setup/#iphone) · [Release notes](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/ios-v0.5.1-test)
 
-Build 12 requires iOS 16 or later and AltStore Classic with AltServer on a Windows PC or Mac. Try Demo mode without an adapter. Design a dashboard, record a session, review a saved drive and export a CSV or diagnostic ZIP. The base Veepeak OBDCheck BLE and OBDLink CX are experimental. Physical iPhone installation and live connections still need testing. This is a phone-only app built separately from the Android source tree. Kia radio relay and 7-DCT monitoring remain Android-only.
+Build 15 requires iOS 16 or later and AltStore Classic with AltServer on a Windows PC or Mac. Try Demo mode without an adapter. Design a dashboard, record a session, review a saved drive and export a CSV or diagnostic ZIP. The base Veepeak OBDCheck BLE and OBDLink CX are experimental. This build needs physical testing. The optional [Kia Wi-Fi display](https://whiskey6.xyz/gt-performance/setup/#ios-kia) requires radio 0.7.2, compatible Gen5W with NEMESIS, a reachable private network and both apps in the foreground. Try demo first. 7-DCT remains Android-only.
 
 ## Android 0.7.0 beta
 
-[Android phone APK](https://github.com/paulblair1987-glitch/forte-obd/releases/download/v0.7.0/GT-Performance-Phone-0.7.0.apk) · [Kia radio USB ZIP](https://github.com/paulblair1987-glitch/forte-obd/releases/download/v0.7.0/GT-Performance-Radio-0.7.0-NEMESIS-USB.zip) · [Installation guide](https://whiskey6.xyz/gt-performance/setup/)
+[Android phone APK](https://github.com/paulblair1987-glitch/forte-obd/releases/download/v0.7.0/GT-Performance-Phone-0.7.0.apk) · [Kia radio USB ZIP](https://github.com/paulblair1987-glitch/forte-obd/releases/download/v0.7.2/GT-Performance-Radio-0.7.2-NEMESIS-USB.zip) · [Installation guide](https://whiskey6.xyz/gt-performance/setup/)
 
-Use the attached installers for 0.7.0. The repository source is an earlier public reference snapshot.
+Use Android 0.7.0 with [radio 0.7.2](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/v0.7.2). The repository source is an earlier public reference snapshot.
 
 - [Quick setup and first test](START-HERE.md)
 - [Bug-report template](BUG-REPORT.md)

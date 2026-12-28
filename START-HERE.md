@@ -1,16 +1,16 @@
-# GT Performance 0.7.0 beta
+# GT Performance · Android 0.7.0, Kia 0.7.2, iPhone 0.5.1 beta
 
 GT Performance is an independent, read-only dashboard and logger for the Kia Forte GT. The initial test setup is a 2023 Forte GT, OBDLink LX, Android 12 or newer, and a compatible Gen5W radio that already runs NEMESIS. Tell us what hardware you have if your setup differs.
 
-## iPhone 0.4.1 test build
+## iPhone 0.5.1 test build
 
-[Follow the iPhone guide](https://whiskey6.xyz/gt-performance/setup/#iphone) for AltStore, demo and parked testing. Skip the Android and radio steps. For failed connections, enable diagnostics before trying again and save the report privately.
+[Follow the iPhone guide](https://whiskey6.xyz/gt-performance/setup/#iphone) for AltStore, demo and parked testing. Skip the Android steps. For the optional radio, follow [iPhone Wi-Fi](https://whiskey6.xyz/gt-performance/setup/#ios-kia). For failed connections, enable diagnostics before trying again and save the report privately.
 
 ## Install Android while parked
 
-1. Download the [phone APK and optional radio USB ZIP](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/v0.7.0) separately. Export existing logs before updating. Copy **GT-Performance-Phone-0.7.0.apk** to the phone and open it from Downloads. Follow Android’s installer prompts.
-2. For a dedicated NEMESIS test USB, extract **GT-Performance-Radio-0.7.0-NEMESIS-USB.zip** to its root. The root should contain **NEMESIS.data** beside **packages**. If your USB already has a menu, use a separate test USB to preserve it.
-3. With the radio started, insert the test USB. Open the NEMESIS package store, select **USB**, then select **GT Performance 0.7.0** and install.
+1. Download the [phone APK](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/v0.7.0) and optional [radio USB ZIP](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/v0.7.2) separately. Export existing logs before updating. Copy **GT-Performance-Phone-0.7.0.apk** to the phone and open it from Downloads. Follow Android’s installer prompts.
+2. For a dedicated NEMESIS test USB, extract **GT-Performance-Radio-0.7.2-NEMESIS-USB.zip** to its root. The root should contain **NEMESIS.data** beside **packages**. If your USB already has a menu, use a separate test USB to preserve it.
+3. With the radio started, insert the test USB. Open the NEMESIS package store, select **USB**, then select **GT Performance 0.7.2** and install.
 4. These beta installers use a different signing certificate from the private test builds. Update an existing public beta installation in place. If either installer finds a private build already installed, export and save its logs first and report the installer message so we can help with the transition.
 
 ## Run the first test
