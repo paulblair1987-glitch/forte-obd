@@ -1,8 +1,10 @@
-# GT Performance · Android 0.7.0, Kia 0.7.3, iPhone 0.5.2 beta
+# GT Performance · Android 0.7.0, Kia 0.7.3, iPhone 0.5.3 beta
 
 GT Performance is an independent, read-only dashboard and logger for the Kia Forte GT. The initial test setup is a 2023 Forte GT, OBDLink LX, Android 12 or newer, and a compatible Gen5W radio that already runs NEMESIS. Tell us what hardware you have if your setup differs.
 
-## iPhone 0.5.2 test build
+## iPhone 0.5.3 test build
+
+Performance mode adapts polling to the scanner. The classic schedule remains available in setup. Slow adapters can miss the 500 ms timing window. Export drives before updating. Radio 0.7.3 is unchanged.
 
 [Follow the iPhone guide](https://whiskey6.xyz/gt-performance/setup/#iphone) for AltStore, demo and parked testing. Skip the Android steps. For the optional radio, follow [iPhone over PAN or Wi-Fi](https://whiskey6.xyz/gt-performance/setup/#ios-kia). For failed connections, enable diagnostics before trying again and save the report privately.
 

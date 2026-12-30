@@ -8,11 +8,13 @@ GT Performance is an independent, read-only dashboard and drive logger for the K
 
 Try the demo or open a single Android drive ZIP or iPhone Telemetry.csv. Compare two drives, inspect recording gaps, review supported DCT shifts and export a local summary. For offline use, extract the ZIP and open **index.html** in Chrome or Edge. Lab keeps recordings in your browser. Public Track Lab rankings are separate. Use timing only on a closed course.
 
-## iPhone 0.5.2 test build
+## iPhone 0.5.3 test build
 
-[Download the test IPA](https://github.com/paulblair1987-glitch/forte-obd/releases/download/ios-v0.5.2-test/GT-Performance-iOS-0.5.2-AltStore.ipa) · [Installation with screenshots](https://whiskey6.xyz/gt-performance/setup/#iphone) · [Release notes](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/ios-v0.5.2-test)
+Performance mode adapts polling to the scanner. The classic schedule remains available in setup. Slow adapters can miss the 500 ms timing window. Export drives before updating. Radio 0.7.3 is unchanged.
 
-Build 16 requires iOS 16 or later and AltStore Classic with AltServer on a Windows PC or Mac. Try Demo mode without an adapter. Design a dashboard, record a session, review a saved drive and export a CSV or diagnostic ZIP. The base Veepeak OBDCheck BLE and OBDLink CX are experimental. This build needs physical testing. The optional [Kia display over PAN or Wi-Fi](https://whiskey6.xyz/gt-performance/setup/#ios-kia) requires radio 0.7.3, compatible Gen5W with NEMESIS, a reachable private network and an open radio dashboard. Try demo first. Choose Pair and remember on the radio and enable Remember on the iPhone for automatic reconnect. Background recording is experimental. 7-DCT remains Android-only.
+[Download the test IPA](https://github.com/paulblair1987-glitch/forte-obd/releases/download/ios-v0.5.3-test/GT-Performance-iOS-0.5.3-AltStore.ipa) · [Installation with screenshots](https://whiskey6.xyz/gt-performance/setup/#iphone) · [Release notes](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/ios-v0.5.3-test)
+
+Build 17 requires iOS 16 or later and AltStore Classic with AltServer on a Windows PC or Mac. Try Demo mode without an adapter. Design a dashboard, record a session, review a saved drive and export a CSV or diagnostic ZIP. The base Veepeak OBDCheck BLE and OBDLink CX are experimental. This build needs physical testing. The optional [Kia display over PAN or Wi-Fi](https://whiskey6.xyz/gt-performance/setup/#ios-kia) requires radio 0.7.3, compatible Gen5W with NEMESIS, a reachable private network and an open radio dashboard. Try demo first. Choose Pair and remember on the radio and enable Remember on the iPhone for automatic reconnect. Background recording is experimental. 7-DCT remains Android-only.
 
 ## Android 0.7.0 beta
 

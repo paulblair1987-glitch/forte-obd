@@ -1,3 +1,25 @@
+## GT Performance for iPhone 0.5.3 · build 17 · test release
+
+Use iOS 16 or later with AltStore Classic. Export important drives before updating. [Installation guide](https://whiskey6.xyz/gt-performance/setup/#iphone) · [Kia display setup](https://whiskey6.xyz/gt-performance/setup/#ios-kia)
+
+### What changed
+
+- Performance mode adapts to scanner speed, reserves time for speed, RPM and manifold pressure, and rotates secondary readings. Turn off **Adaptive Performance polling** under **Setup check & recording options** before connecting to use the classic schedule.
+- Measured and commanded AFR have separate retry intervals. Changes in pressure or throttle can trigger an earlier check. Missing data alone never triggers FUEL CUT. Returning to the foreground clears old fuel-cut evidence.
+- The recorder captures speed and AFR replies directly. The summary reports speed gaps and invalid replies. Timing still requires continuous valid speed readings no more than 500 ms apart.
+- Connection troubleshooting includes sample ages, response types, retries, local network path and acknowledgment freshness. Saved display sessions check for a recent reply when resuming. Keep reports private.
+
+### One parked check
+
+Try demo first. End demo, then check live RPM and start a short recording with experimental background Bluetooth enabled. Confirm the phone and optional radio agree. Switch away and return once. Check for gaps, end the drive and save the ZIP. If the display drops out, share the connection diagnostic report privately.
+
+The phone works on its own. Factory radio gauges require compatible Gen5W hardware, NEMESIS and the GT Performance radio app. Keep radio 0.7.3 if already installed. A trusted local connection over Bluetooth PAN or Wi-Fi is required for the iPhone display. Enable remembered pairing on both devices. A changed radio IP may need manual entry. A receiver reply confirms delivery only. Verify the screen directly.
+
+### Test limits
+
+The base Veepeak OBDCheck BLE and OBDLink CX need in-car confirmation on this build. Simulations show faster recovery on responsive links. Slow links can still miss timing windows, some readings may expire and retries can increase when sensors are unavailable. Background Bluetooth depends on iOS and may be interrupted. GPS and motion stay in the foreground. Android remains on 0.7.0.
+
+
 ## iPhone 0.5.2 test and Gen5W radio 0.7.3 beta
 
 Save a trusted pairing on both devices to reconnect after leaving the iPhone app. One-time pairing remains available. The phone records reply timing and reconnect counters. Radio diagnostics include the iPhone link CSV. During live recording the optional Bluetooth background mode can keep sending updates while iOS permits. The Android phone stays at 0.7.0.
