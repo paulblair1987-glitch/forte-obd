@@ -1,3 +1,13 @@
+## iPhone 0.5.2 test and Gen5W radio 0.7.3 beta
+
+Save a trusted pairing on both devices to reconnect after leaving the iPhone app. One-time pairing remains available. The phone records reply timing and reconnect counters. Radio diagnostics include the iPhone link CSV. During live recording the optional Bluetooth background mode can keep sending updates while iOS permits. The Android phone stays at 0.7.0.
+
+### First parked check
+
+Use [iPhone 0.5.2](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/ios-v0.5.2-test) with [radio 0.7.3](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/v0.7.3). [Follow the PAN or Wi-Fi steps](https://whiskey6.xyz/gt-performance/setup/#ios-kia). Select Pair and remember on the radio and enable Remember on the phone. Enter the radio address and private 16-digit code. Confirm changing demo RPM, end demo, then check live RPM. Switch away and return. Use Reconnect saved radio with the new address if it changes. Forget on both devices to revoke pairing. Use a trusted network because other devices can see gauge values.
+
+A tester reported live PAN gauges with the preceding build. Remembered pairing, background delivery and physical reconnection on this release still need in-car confirmation.
+
 ## iPhone 0.5.1 test and Gen5W radio 0.7.2 beta
 
 [Installation guide](https://whiskey6.xyz/gt-performance/setup/#ios-kia) · [iPhone 0.5.1](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/ios-v0.5.1-test) · [Radio 0.7.2](https://github.com/paulblair1987-glitch/forte-obd/releases/tag/v0.7.2)
